@@ -102,3 +102,9 @@ Same models on WTI (`python radar.py --asset WTI`, Yahoo `CL=F` futures), on the
 | M15 scalp, against daily EMA200 | 5 | -1.7R | Avoid |
 
 Success target = **25 pips ($0.25)**, 1 pip = $0.01. $ risk per 0.01 lot (10 barrels) = stop distance × 10. Cost per scalp trade: $0.04.
+
+## Matching your broker's price
+Gold uses COMEX futures (GC=F) and WTI uses NYMEX futures (CL=F) unless a Twelve Data key is set, and futures sit a few
+dollars away from broker spot/CFD prices. Each market page has a **Match my broker** button: type the price your broker
+(e.g. XM MT5) shows, and the difference is saved on that device and applied to every price on the page (chart, zones,
+entry, SL, TP, tables). Reset puts it back. The big price number is the latest live price from each scan.

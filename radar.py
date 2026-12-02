@@ -56,7 +56,8 @@ def main() -> int:
     sym = asset["symbol"]
     h1 = data.drop_unclosed(data.fetch(sym, "1h"), "1h")
     d1 = data.drop_unclosed(data.fetch(sym, "1d"), "1d")
-    m15 = data.drop_unclosed(data.fetch(sym, "15m"), "15m")
+    raw15 = data.fetch(sym, "15m")          # includes the forming candle / live tick
+    m15 = data.drop_unclosed(raw15, "15m")
     cfg = engine.Config()
     st = engine.run(h1, cfg, engine.trend_series(d1, cfg))
     filt = Filters(d1, h1)
@@ -69,6 +70,7 @@ def main() -> int:
 
     week = now - pd.Timedelta(days=7)
     summ = {"generated": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "source": data.source(), "asset": asset["key"], "ticker": asset["ticker"],
+            "live_price": round(float(raw15["close"].iloc[-1]), 5), "live_time": raw15.index[-1].strftime("%Y-%m-%dT%H:%M:%SZ"),
             "success_pips": tracking.SUCCESS_PIPS, "weekend": asset["weekend"],
             "pip": tracking.PIP}
     for m, rows in (("h1", sw), ("m15", sc)):
@@ -90,6 +92,11 @@ def main() -> int:
     summ["last_hour_h1"] = last.get("h1_status")
     summ["last_hour_m15"] = last.get("m15_status")
     bundle["t_summary"] = [summ]
+    # show the latest live price (the forming candle) rather than the last closed candle
+    for k in ("summary", "s_summary"):
+        if bundle.get(k):
+            bundle[k][0]["price"] = summ["live_price"]
+            bundle[k][0]["price_time"] = summ["live_time"]
 
     out = ROOT / args.out
     out.parent.mkdir(parents=True, exist_ok=True)

@@ -42,6 +42,30 @@ BASE_CSS = """
   .assets a[aria-current="page"] { color: #fff; background: var(--site-pick); box-shadow: 0 6px 20px var(--site-glow), inset 0 1px 0 rgba(255,255,255,.35); }
   .assets a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .embedded .assets { display: none; }
+
+  /* "Match my broker" bar */
+  .broker { max-width: 1180px; margin: 0 auto 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+    font: 13px var(--font-anthropic-sans); color: rgba(255,255,255,.82); padding: 8px 10px 8px 16px; border-radius: 22px;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .broker b { color: #fff; font-weight: 600; }
+  .broker .bk-off { font-variant-numeric: tabular-nums; }
+  .broker .bk-off.on { color: #fff; }
+  .broker button { font: 600 13px var(--font-anthropic-sans); border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; color: #fff;
+    background: var(--site-pick); box-shadow: 0 4px 14px var(--site-glow); }
+  .broker button.ghost { background: transparent; box-shadow: none; border: 1px solid rgba(255,255,255,.3); }
+  .broker #bk-open { margin-left: auto; }
+  .broker form { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 4px; }
+  .broker form[hidden] { display: none; }
+  .broker label { flex-basis: 100%; font-weight: 600; }
+  .broker input { font: 16px var(--font-anthropic-sans); width: 10em; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.3);
+    background: rgba(0,0,0,.25); color: #fff; font-variant-numeric: tabular-nums; }
+  .broker small { flex-basis: 100%; opacity: .75; line-height: 1.45; }
+  @media (max-width: 640px) {
+    .broker { color: #3a3942; background: rgba(255,255,255,.7); border-color: rgba(255,255,255,.95); }
+    .broker b, .broker .bk-off.on { color: #141317; }
+    .broker button.ghost { color: #141317; border-color: rgba(20,19,23,.2); }
+    .broker input { background: #fff; color: #141317; border-color: rgba(20,19,23,.2); }
+  }
   @media (max-width: 640px) {
     .assets nav { background: rgba(255,255,255,.55); border-color: rgba(255,255,255,.85); box-shadow: inset 0 1px 0 #fff, 0 8px 24px rgba(20,19,23,.10); }
     .assets a { color: #3a3942; padding: 9px 13px; }
@@ -331,10 +355,51 @@ def page_html(key: str, body: str) -> str:
 </head>
 <body>
 <div class="assets"><nav aria-label="Markets">{links}</nav></div>
+<div class="broker" id="broker">
+  <span>Data: <b id="bk-src">loading…</b></span>
+  <span class="bk-off" id="bk-off">Broker adjust: off</span>
+  <button type="button" id="bk-open">Match my broker</button>
+  <form id="bk-form" hidden>
+    <label for="bk-in">Type the price your broker (e.g. XM MT5) shows right now</label>
+    <input id="bk-in" type="number" step="any" inputmode="decimal" autocomplete="off">
+    <button type="submit">Save</button>
+    <button type="button" class="ghost" id="bk-reset">Reset</button>
+    <small id="bk-hint"></small>
+  </form>
+</div>
 <div id="dash-root">
 {body}
 </div>
 {p.get("js", "")}
+<script>
+  // "Match my broker": the difference between your broker and our data source shifts every price on this page
+  (() => {{
+    const $ = (id) => document.getElementById(id);
+    const fmt = (v) => (Math.abs(v) >= 1000 ? v.toLocaleString('en-US', {{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}) : v.toFixed(Math.abs(v) < 10 ? 3 : 2));
+    const myt = (iso) => new Intl.DateTimeFormat('en-GB', {{ timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit', hour12: false }}).format(new Date(iso));
+    const paint = () => {{
+      const off = window.SMC.offset(), live = window.SMC.rawLive();
+      const t = window.dash.data('t_summary');
+      $('bk-src').textContent = t.status === 'ok' && t.data[0] ? t.data[0].source : '—';
+      $('bk-off').textContent = off ? `Broker adjust: ${{off > 0 ? '+' : ''}}${{off.toFixed(2)}} (all prices shifted)` : 'Broker adjust: off';
+      $('bk-off').classList.toggle('on', !!off);
+      $('bk-hint').textContent = live
+        ? `Our latest price: ${{fmt(live.price)}} at ${{myt(live.time)}} MYT (before adjusting). Enter your broker's price; the difference is saved on this device for this market only. Prices can move between updates, so re-check it now and then.`
+        : 'Waiting for data…';
+    }};
+    window.SMC.onChange = paint;
+    $('bk-open').addEventListener('click', () => {{ $('bk-form').hidden = !$('bk-form').hidden; if (!$('bk-form').hidden) $('bk-in').focus(); paint(); }});
+    $('bk-form').addEventListener('submit', (e) => {{
+      e.preventDefault();
+      const v = parseFloat($('bk-in').value), live = window.SMC.rawLive();
+      if (!Number.isFinite(v) || !live) return;
+      window.SMC.setOffset(v - live.price).then(paint);
+      $('bk-form').hidden = true; $('bk-in').value = '';
+    }});
+    $('bk-reset').addEventListener('click', () => {{ window.SMC.setOffset(0).then(paint); $('bk-form').hidden = true; }});
+    paint();
+  }})();
+</script>
 </body>
 </html>
 """

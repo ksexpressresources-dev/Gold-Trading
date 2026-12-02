@@ -3,8 +3,8 @@ name: SMC Radar website
 # Scans gold, bitcoin and WTI crude oil every 15 minutes and publishes them to GitHub Pages,
 # one link with a market tab bar: https://ksexpressresources-dev.github.io/Gold-Trading/
 #
-# GitHub often starts scheduled runs late (about hourly when busy), so each run scans and
-# publishes four times, 15 minutes apart. The concurrency group queues the next run, so the
+# GitHub often starts scheduled runs late (every 1-2 hours when busy), so each run scans and
+# publishes ten times, 15 minutes apart (about 2.5 hours). The concurrency group queues the next run, so the
 # site keeps updating every quarter hour. A failed Pages deploy is retried once.
 on:
   schedule:
@@ -25,7 +25,7 @@ concurrency:
 jobs:
   scan-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 175
     environment:
       name: github-pages
       url: https://ksexpressresources-dev.github.io/Gold-Trading/
@@ -158,3 +158,178 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: pages-4
+
+      # ---------------- round 5 ----------------
+      - name: "Round 5: scan gold, bitcoin and WTI, build site"
+        run: |
+          now=$(date +%s); next=$(( (now / 900 + 1) * 900 + 60 )); echo "waiting $((next - now))s for the next quarter hour"; sleep $((next - now))
+          python radar.py --asset XAU || [ $? -eq 2 ] || echo "::warning::gold scan failed"
+          python radar.py --asset BTC || [ $? -eq 2 ] || echo "::warning::bitcoin scan failed"
+          python radar.py --asset WTI || [ $? -eq 2 ] || echo "::warning::WTI scan failed"
+          rm -rf _site && python tools/build_site.py --out _site
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+          name: pages-5
+
+      - id: deploy5
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          artifact_name: pages-5
+
+      - name: "Round 5: wait before retrying the deploy"
+        if: steps.deploy5.outcome == 'failure'
+        run: sleep 20
+
+      - if: steps.deploy5.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-5
+
+      # ---------------- round 6 ----------------
+      - name: "Round 6: scan gold, bitcoin and WTI, build site"
+        run: |
+          now=$(date +%s); next=$(( (now / 900 + 1) * 900 + 60 )); echo "waiting $((next - now))s for the next quarter hour"; sleep $((next - now))
+          python radar.py --asset XAU || [ $? -eq 2 ] || echo "::warning::gold scan failed"
+          python radar.py --asset BTC || [ $? -eq 2 ] || echo "::warning::bitcoin scan failed"
+          python radar.py --asset WTI || [ $? -eq 2 ] || echo "::warning::WTI scan failed"
+          rm -rf _site && python tools/build_site.py --out _site
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+          name: pages-6
+
+      - id: deploy6
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          artifact_name: pages-6
+
+      - name: "Round 6: wait before retrying the deploy"
+        if: steps.deploy6.outcome == 'failure'
+        run: sleep 20
+
+      - if: steps.deploy6.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-6
+
+      # ---------------- round 7 ----------------
+      - name: "Round 7: scan gold, bitcoin and WTI, build site"
+        run: |
+          now=$(date +%s); next=$(( (now / 900 + 1) * 900 + 60 )); echo "waiting $((next - now))s for the next quarter hour"; sleep $((next - now))
+          python radar.py --asset XAU || [ $? -eq 2 ] || echo "::warning::gold scan failed"
+          python radar.py --asset BTC || [ $? -eq 2 ] || echo "::warning::bitcoin scan failed"
+          python radar.py --asset WTI || [ $? -eq 2 ] || echo "::warning::WTI scan failed"
+          rm -rf _site && python tools/build_site.py --out _site
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+          name: pages-7
+
+      - id: deploy7
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          artifact_name: pages-7
+
+      - name: "Round 7: wait before retrying the deploy"
+        if: steps.deploy7.outcome == 'failure'
+        run: sleep 20
+
+      - if: steps.deploy7.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-7
+
+      # ---------------- round 8 ----------------
+      - name: "Round 8: scan gold, bitcoin and WTI, build site"
+        run: |
+          now=$(date +%s); next=$(( (now / 900 + 1) * 900 + 60 )); echo "waiting $((next - now))s for the next quarter hour"; sleep $((next - now))
+          python radar.py --asset XAU || [ $? -eq 2 ] || echo "::warning::gold scan failed"
+          python radar.py --asset BTC || [ $? -eq 2 ] || echo "::warning::bitcoin scan failed"
+          python radar.py --asset WTI || [ $? -eq 2 ] || echo "::warning::WTI scan failed"
+          rm -rf _site && python tools/build_site.py --out _site
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+          name: pages-8
+
+      - id: deploy8
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          artifact_name: pages-8
+
+      - name: "Round 8: wait before retrying the deploy"
+        if: steps.deploy8.outcome == 'failure'
+        run: sleep 20
+
+      - if: steps.deploy8.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-8
+
+      # ---------------- round 9 ----------------
+      - name: "Round 9: scan gold, bitcoin and WTI, build site"
+        run: |
+          now=$(date +%s); next=$(( (now / 900 + 1) * 900 + 60 )); echo "waiting $((next - now))s for the next quarter hour"; sleep $((next - now))
+          python radar.py --asset XAU || [ $? -eq 2 ] || echo "::warning::gold scan failed"
+          python radar.py --asset BTC || [ $? -eq 2 ] || echo "::warning::bitcoin scan failed"
+          python radar.py --asset WTI || [ $? -eq 2 ] || echo "::warning::WTI scan failed"
+          rm -rf _site && python tools/build_site.py --out _site
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+          name: pages-9
+
+      - id: deploy9
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          artifact_name: pages-9
+
+      - name: "Round 9: wait before retrying the deploy"
+        if: steps.deploy9.outcome == 'failure'
+        run: sleep 20
+
+      - if: steps.deploy9.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-9
+
+      # ---------------- round 10 ----------------
+      - name: "Round 10: scan gold, bitcoin and WTI, build site"
+        run: |
+          now=$(date +%s); next=$(( (now / 900 + 1) * 900 + 60 )); echo "waiting $((next - now))s for the next quarter hour"; sleep $((next - now))
+          python radar.py --asset XAU || [ $? -eq 2 ] || echo "::warning::gold scan failed"
+          python radar.py --asset BTC || [ $? -eq 2 ] || echo "::warning::bitcoin scan failed"
+          python radar.py --asset WTI || [ $? -eq 2 ] || echo "::warning::WTI scan failed"
+          rm -rf _site && python tools/build_site.py --out _site
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+          name: pages-10
+
+      - id: deploy10
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          artifact_name: pages-10
+
+      - name: "Round 10: wait before retrying the deploy"
+        if: steps.deploy10.outcome == 'failure'
+        run: sleep 20
+
+      - if: steps.deploy10.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-10
+
