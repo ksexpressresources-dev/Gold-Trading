@@ -18,13 +18,27 @@ SL beyond the sweep (+0.25 ATR), TP1 = 2R (close half, move SL to break-even), T
 structure, SL beyond the 15m high/low inside the zone, take half at 1.5R and the rest at 3R.
 
 ## Indicator filters (`smc/indicators.py`)
-| Filter | H1 swing (2 years) | Decision |
-|---|---|---|
-| None | 208 trades, +61.5R, avg +0.30R, max DD 8.5R | baseline |
-| **Daily EMA200 + 1H ADX(14) > 20** | **78 trades, +46R, avg +0.59R, max DD 5R, 9/10 quarters profitable** | **Used (swing)** |
-| Daily EMA200 only | 124 trades, +61.5R, avg +0.50R, max DD 14R | Used for scalp (10 trades, +9.4R) |
-| RSI divergence | did not help (scalp: -4.1R) | Rejected |
-| London/NY session | did not help | Rejected |
+Gold rule since Dec 2026: **trade on the daily EMA200 side AND against the dollar trend**
+(DXY daily close vs its 20-day EMA: dollar up = gold sells only, dollar down = gold buys only).
+"A+" = also 1H ADX(14) > 20. Tested walk-forward in `research/daily_method.py` (2 years of 1H gold,
+thresholds chosen on year 1, judged on year 2):
+
+| Filter (H1 swing) | Trades/week | Win | Avg/trade | Max DD | Year 1 / Year 2 | Decision |
+|---|---|---|---|---|---|---|
+| None | 1.68 | 41% | +0.27R | 8.5R | +22 / +33.5 | baseline |
+| Daily EMA200 + ADX > 20 (old rule) | 0.59 | 49% | +0.58R | 5R | +20 / +22.5 | replaced |
+| **Daily EMA200 + DXY** | **0.67** | **51%** | **+0.65R** | **5R** | **+26.5 / +28** | **Used ("Passes filter")** |
+| **Daily EMA200 + DXY + ADX > 20** | 0.38 | 62% | +0.97R | 3R | +21.5 / +25 | **Used ("A+")** |
+| Trades against DXY | 0.20 | 24% | -0.16R | 7.5R | -1.5 / -2.5 | filtered out |
+| US 10-year yield alignment | 0.34 | 57% | +0.79R | 5R | +27 / +6 | weaker in year 2, not used |
+| Daily ATR exhaustion | | | | | | cut trades without gain, rejected |
+| OTE 62-79% entry | | | | | | worse than 50% OB, rejected |
+| Previous-day high/low sweep | ~0.9 | | +0.1-0.2R | | | too weak alone, rejected |
+| RSI divergence | | | | | | scalp -4.1R, rejected |
+| London/NY session | | | | | | did not help, rejected |
+
+DXY is robust to the EMA length (20/50/100 all give +0.86 to +0.97R aligned, about 0R against).
+Scalp "Recommended" uses the same rule. The DXY filter applies to gold only (not Bitcoin or WTI).
 
 ## Scalping research (`research/`)
 Seven M15 methods were tested walk-forward on 60 days of 15m data with 0.4 points of cost per trade

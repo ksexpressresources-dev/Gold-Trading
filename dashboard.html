@@ -39,6 +39,7 @@
   @media (pointer: fine) { .gr, .gr * { cursor: none; } }
   .gr button { font: inherit; color: inherit; }
   .gr [hidden] { display: none !important; }
+  .gr .gr-gone { display: none !important; }
   .gr { grid-template-columns: minmax(0, 1fr); }
   .gr > *, .gr-tab > *, .gr-vital > * { min-width: 0; }
   .gr-fresh { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -369,6 +370,10 @@
           <div class="gr-meas-top"><div><span class="name">ADX 1H · trend strength</span><span class="ok" data-draw="h1-adx-ok" data-source="setups">—</span></div><div class="v"><span data-draw="h1-adx-v" data-source="setups" data-field="adx" data-row="0">—</span></div></div>
           <div class="gr-slider" data-draw="h1-adx" data-source="setups"></div>
         </div>
+        <div class="gr-meas" data-draw="h1-dxy-box" data-source="t_summary">
+          <div class="gr-meas-top"><div><span class="name">DXY · dollar trend (vs 20-day EMA)</span><span class="ok" data-draw="h1-dxy-ok" data-source="t_summary setups">—</span></div><div class="v"><span data-draw="h1-dxy-v" data-source="t_summary" data-field="dxy" data-row="0">—</span></div></div>
+          <div class="gr-slider" data-draw="h1-dxy" data-source="t_summary"></div>
+        </div>
       </div>
       <div class="gr-acts">
         <button type="button" class="gr-act" data-scroll="h1-chart"><span class="ic"><span><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg></span></span><b>View<br>chart</b></button>
@@ -378,7 +383,7 @@
 
     <section class="gr-panel" id="signal">
       <div class="gr-h"><h2>Signal entry</h2><span class="gr-fresh" data-draw="fresh" data-source="t_summary" data-field="generated" data-row="0">—</span></div>
-      <p class="gr-note">Model: liquidity sweep → BOS → retrace into the Order Block. Entry at 50% of the OB, SL beyond the sweep, TP1 = 2R (close half, move SL to break-even), TP2 = next liquidity. "Passes filter" = on the right side of the daily EMA 200 and 1H ADX &gt; 20.</p>
+      <p class="gr-note">Model: liquidity sweep → BOS → retrace into the Order Block. Entry at 50% of the OB, SL beyond the sweep, TP1 = 2R (close half, move SL to break-even), TP2 = next liquidity. "Passes filter" = on the right side of the daily EMA 200 and against the dollar trend (DXY vs its 20-day EMA). "A+" = also 1H ADX &gt; 20.</p>
       <p class="gr-empty" id="no-setup" hidden>No active H1 setup right now. Wait for a sweep and a break of structure.</p>
       <div class="gr-setups" data-draw="setups" data-source="setups"></div>
     </section>
@@ -417,7 +422,7 @@
           <div class="gr-kpi"><span class="lab">All setups</span><span class="val" data-draw="b-r" data-source="summary" data-field="bt_total_r" data-row="0">—</span><span class="note"><span data-draw="b-n" data-source="summary" data-field="bt_trades" data-row="0">—</span> trade · DD <span data-draw="b-dd" data-source="summary" data-field="bt_max_dd_r" data-row="0">—</span>R</span></div>
           <div class="gr-kpi"><span class="lab">Passes filter</span><span class="val" data-draw="f-r" data-source="summary" data-field="bt_f_r" data-row="0">—</span><span class="note"><span data-draw="f-n" data-source="summary" data-field="bt_f_trades" data-row="0">—</span> trade · DD <span data-draw="f-dd" data-source="summary" data-field="bt_f_dd" data-row="0">—</span>R</span></div>
         </div>
-        <p class="gr-note" style="margin: 12px 0 0">R = multiples of risk (1R = distance from entry to SL). The daily EMA 200 + ADX &gt; 20 filter takes fewer trades but raises the average per trade and cuts drawdown.</p>
+        <p class="gr-note" style="margin: 12px 0 0">R = multiples of risk (1R = distance from entry to SL). The daily EMA 200 + DXY filter takes fewer trades but raises the average per trade and cuts drawdown (2-year test: +0.65R per trade, both years positive; with ADX &gt; 20 on top, 62% win and max drawdown 3R).</p>
       </section>
     </div>
   </section>
@@ -441,7 +446,7 @@
 
     <section class="gr-panel" id="m15-signal">
       <div class="gr-h"><h2>Signal scalp</h2><span class="gr-fresh" data-draw="fresh" data-source="t_summary" data-field="generated" data-row="0">—</span></div>
-      <p class="gr-note">Wait for price to enter the 1H Order Block zone, then for a 15m candle to break structure (CHoCH/BOS) in the setup's direction. Enter at that candle's close, SL beyond the 15m high/low inside the zone, take half at 1.5R and the rest at 3R. Take the ones marked "Recommended" (right side of the daily EMA 200).</p>
+      <p class="gr-note">Wait for price to enter the 1H Order Block zone, then for a 15m candle to break structure (CHoCH/BOS) in the setup's direction. Enter at that candle's close, SL beyond the 15m high/low inside the zone, take half at 1.5R and the rest at 3R. Take the ones marked "Recommended" (right side of the daily EMA 200 and against the dollar trend).</p>
       <p class="gr-empty" id="no-signal" hidden>No active 1H zone right now. Wait for a new zone to form.</p>
       <div class="gr-setups" data-draw="s-signals" data-source="s_signals"></div>
     </section>
@@ -902,8 +907,26 @@
   dash.draw('h1-adx-ok', (el) => {
     const rows = window.GR.rows('setups'); const s = rows && window.GR.pickSwing(rows);
     if (!s) { el.textContent = '—'; return; }
-    el.textContent = `${s.adx > 20 ? 'Trending' : 'Weak'} · daily EMA200 ${s.ema200_d ? 'aligned' : 'against'}`;
+    el.textContent = `${s.adx > 20 ? 'Trending (A+)' : 'Weak'} · daily EMA200 ${s.ema200_d ? 'aligned' : 'against'}${s.dxy_trend ? ` · DXY ${s.dxy_ok ? 'aligned' : 'against'}` : ''}`;
     el.classList.toggle('bad', !s.filter_ok);
+  });
+
+  const dxyNow = () => { const r = window.GR.rows('t_summary'); return r && r[0] && r[0].dxy != null ? r[0] : null; };
+  dash.draw('h1-dxy-box', (el) => { el.classList.toggle('gr-gone', !dxyNow()); });
+  dash.draw('h1-dxy', (el) => {
+    const t = dxyNow();
+    if (!t) { el.textContent = ''; return; }
+    const span = Math.max(1.5, Math.abs(t.dxy - t.dxy_ema) * 1.4);
+    slider(el, { min: t.dxy_ema - span, max: t.dxy_ema + span, lo: t.dxy_ema, hi: t.dxy_ema + span, val: t.dxy,
+      labels: ['Weak dollar · buy gold', 'EMA20 ' + d3.format('.2f')(t.dxy_ema), 'Strong dollar · sell gold'], aria: `DXY ${t.dxy}` });
+  });
+  dash.draw('h1-dxy-v', (el) => { const t = dxyNow(); el.textContent = t ? d3.format('.2f')(t.dxy) : '—'; });
+  dash.draw('h1-dxy-ok', (el) => {
+    const t = dxyNow();
+    if (!t) { el.textContent = '—'; return; }
+    const rows = window.GR.rows('setups'); const s = rows && window.GR.pickSwing(rows);
+    el.textContent = t.dxy_trend === 'up' ? 'Dollar up → gold SELLS only' : 'Dollar down → gold BUYS only';
+    el.classList.toggle('bad', !!(s && s.dxy_ok === false));
   });
 
   dash.draw('m15-title', (el) => {
@@ -959,7 +982,7 @@
       const top = G.el('div', 'gr-setup-top');
       top.append(G.el('span', 'gr-side ' + (r.side === 'BUY' ? 'gr-up' : 'gr-down'), r.side), G.el('span', 'gr-pill', `Grade ${r.grade} · ${r.score}/5`),
         G.el('span', 'gr-st ' + (r.status === 'TRIGGER' ? 's-running' : r.status === 'IN TRADE' ? 's-success' : 's-waiting'), r.status === 'TRIGGER' ? 'ENTRY TRIGGER' : r.status === 'IN TRADE' ? 'Entry already hit' : 'Wait for retrace'),
-        window.GR_FILTER === false ? G.el('span', 'gr-pill', 'No filter on this asset') : r.filter_ok ? G.el('span', 'gr-reco', 'Passes filter') : G.el('span', 'gr-pill', 'Fails filter'));
+        window.GR_FILTER === false ? G.el('span', 'gr-pill', 'No filter on this asset') : r.aplus_filter ? G.el('span', 'gr-reco', 'A+ · all filters') : r.filter_ok ? G.el('span', 'gr-reco', 'Passes filter') : G.el('span', 'gr-pill', 'Fails filter'));
       const lv = G.el('div', 'gr-levels');
       const item = (lab, field, txt, cls, extra) => { const d = G.el('div', 'gr-lv ' + (extra || '')); d.append(G.el('span', 'lab', lab), G.mark(G.el('span', 'val ' + (cls || ''), txt), 'setups', field, i)); return d; };
       const zone = G.el('div', 'gr-lv'); zone.append(G.el('span', 'lab', 'OB zone'));
@@ -969,7 +992,7 @@
         item('TP1 (2R)', 'tp1', G.f2(r.tp1), 'gr-up'), item('TP2', 'tp2', G.f2(r.tp2), 'gr-up'), item('Risk / 0.01 lot', 'risk_usd_001', '$' + G.f2(r.risk_usd_001)));
       const meta = G.el('div', 'gr-meta');
       [`Sweep: ${r.sweep} MYT`, `BOS: ${r.bos} MYT`, `FVG: ${r.fvg ? 'yes ✓' : 'none'}`, `Daily EMA200: ${r.ema200_d ? 'aligned ✓' : 'against ✗'}`,
-        `ADX: ${r.adx == null ? '—' : d3.format('.0f')(r.adx)}`, `Expires in ${r.expires_in_bars} candles`].forEach((t) => meta.append(G.el('span', null, t)));
+        ...(r.dxy_trend ? [`DXY ${r.dxy_trend}: ${r.dxy_ok ? 'aligned ✓' : 'against ✗'}`] : []), `ADX: ${r.adx == null ? '—' : d3.format('.0f')(r.adx)}`, `Expires in ${r.expires_in_bars} candles`].forEach((t) => meta.append(G.el('span', null, t)));
       card.append(top, lv, meta); el.append(card);
     });
   });
@@ -985,7 +1008,7 @@
       const top = G.el('div', 'gr-setup-top');
       top.append(G.el('span', 'gr-side ' + (r.side === 'BUY' ? 'gr-up' : 'gr-down'), r.side), G.el('span', 'gr-pill', `1H zone grade ${r.grade}`),
         G.el('span', 'gr-st ' + (r.fresh ? 's-running' : r.state === 'IN TRADE' ? 's-success' : 's-waiting'), G.scalpWord(r)),
-        r.reco ? G.el('span', 'gr-reco', 'Recommended') : G.el('span', 'gr-pill', 'Against daily EMA200'));
+        r.reco ? G.el('span', 'gr-reco', 'Recommended') : G.el('span', 'gr-pill', r.ema200_d ? 'Against the dollar trend' : 'Against daily EMA200'));
       const steps = G.el('div', 'gr-steps');
       const level = r.state === 'WATCH' ? 1 : r.state === 'IN ZONE' ? 2 : 4;
       [['1', '1H zone formed'], ['2', 'Price touched zone'], ['3', '15m CHoCH / BOS'], ['4', r.fresh ? 'ENTER now' : 'Entry']].forEach(([k, t], j) => {

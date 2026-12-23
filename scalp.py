@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from smc import data, instruments, scalp
+from smc.indicators import load_dxy
 
 TZ = "Asia/Kuala_Lumpur"
 
@@ -42,7 +43,8 @@ def main() -> int:
     m15 = data.drop_unclosed(data.fetch(args.symbol, "15m"), "15m")
     h1 = data.drop_unclosed(data.fetch(args.symbol, "1h"), "1h")
     d1 = data.drop_unclosed(data.fetch(args.symbol, "1d"), "1d")
-    res = scalp.run(m15, h1, d1, scalp.ScalpConfig(cost=asset["cost"]))
+    res = scalp.run(m15, h1, d1, scalp.ScalpConfig(cost=asset["cost"]),
+                    load_dxy() if asset.get("dxy_filter") else None)
     rows, st = res["rows"], res["stats"]
     price = float(m15["close"].iloc[-1])
     last_t = m15.index[-1]
@@ -57,6 +59,7 @@ def main() -> int:
         row = {
             "side": r["side"], "grade": r["grade"], "htf_aligned": r["htf_aligned"], "state": r["state"],
             "reco": bool(r["reco"]), "ema200_d": bool(r["ema200_d"]), "adx": r2(r["adx"], 1),
+            "dxy_ok": bool(r.get("dxy_ok", True)), "dxy_trend": r.get("dxy_trend"),
             "zone_bottom": r2(r["zone_bottom"]), "zone_top": r2(r["zone_top"]),
             "h1_sl": r2(r["h1_sl"]), "created": iso(r["created"]),
             "dist": r2((price - r["zone_top"]) if sd > 0 else (r["zone_bottom"] - price)),

@@ -63,7 +63,7 @@ def swing_signals(h1, st, filt, since, use_filter=True):
         sd = 1 if s.side == "BUY" else -1
         fl = filt.at(t, s.side)
         row = {"model": "H1", "time": t, "side": s.side, "grade": s.grade,
-               "filter_ok": bool(fl["ema200_d"] and fl["adx_ok"]) if use_filter else True,
+               "filter_ok": bool(fl["swing_ok"]) if use_filter else True,
                "entry": s.entry, "sl": s.sl, "exec_time": None, "done_time": None, "best_pips": 0.0}
         if s.fill_idx is not None:
             status, k, best = _judge(h1, s.fill_idx + 1, sd, s.entry, s.sl, HOLD["H1"], same_bar_sl=s.fill_idx)

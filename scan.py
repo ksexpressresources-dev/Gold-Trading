@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from smc import data, engine, export, history
-from smc.indicators import ADX_MIN, Filters
+from smc.indicators import ADX_MIN, Filters, load_dxy
 from smc import instruments
 
 TZ = "Asia/Kuala_Lumpur"
@@ -53,7 +53,8 @@ def main() -> int:
     st_htf = engine.run(htf, cfg)
     d1 = htf if htf_tf == "1d" else data.drop_unclosed(data.fetch(args.symbol, "1d"), "1d")
     h1 = ltf if args.tf == "1h" else data.drop_unclosed(data.fetch(args.symbol, "1h"), "1h")
-    filt = Filters(d1, h1)
+    dxy = load_dxy() if asset.get("dxy_filter") else None
+    filt = Filters(d1, h1, dxy)
 
     a = engine.atr(ltf, cfg.atr_len)[-1]
     price = float(ltf["close"].iloc[-1])
@@ -75,7 +76,9 @@ def main() -> int:
             fl = filt.at(ltf.index[s.created] + pd.Timedelta(args.tf.replace("m", "min")), s.side)
             signals.append({
                 "ema200_d": fl["ema200_d"], "adx": round(fl["adx"], 1) if fl["adx"] is not None else None,
-                "filter_ok": (fl["ema200_d"] and fl["adx_ok"]) if asset["swing_filter"] else True,
+                "filter_ok": fl["swing_ok"] if asset["swing_filter"] else True,
+                "dxy_trend": fl["dxy_trend"], "dxy_ok": fl["dxy_ok"], "dxy": fl["dxy_level"],
+                "aplus_filter": fl["aplus"] if asset["swing_filter"] else False,
                 "side": s.side, "grade": s.grade, "score": s.score, "action": action,
                 "trigger": in_zone and s.status == "PENDING",
                 "zone": [round(s.zone_bottom, 2), round(s.zone_top, 2)],
@@ -93,10 +96,10 @@ def main() -> int:
     an_ltf, sum_ltf = history.analogs(ltf, window=64, horizon=32)
     an_htf, sum_htf = history.analogs(htf, window=48, horizon=24)
     bt_ltf = history.backtest_stats(st)
-    # same backtest, keeping only setups that pass the EMA200-daily + ADX filter
+    # same backtest, keeping only setups that pass the filter (daily EMA200 side + DXY)
     step = pd.Timedelta(args.tf.replace("m", "min"))
     kept = [x for x in st.setups if x.status in ("WIN", "LOSS")
-            and (lambda f: f["ema200_d"] and f["adx_ok"])(filt.at(ltf.index[x.created] + step, x.side))]
+            and filt.at(ltf.index[x.created] + step, x.side)["swing_ok"]]
     bt_f = history.backtest_stats(engine.State(setups=kept))
     bt_htf = history.backtest_stats(engine.run(htf, cfg, None))
 
@@ -124,8 +127,9 @@ def main() -> int:
         w(f"- Liquidity sweep: {s['sweep']} · BOS: {s['bos']}")
         w(f"- FVG confluence: {'✅' if s['fvg'] else '❌'} · HTF bias aligned: "
           f"{'✅' if s['htf_aligned'] else '❌'} · Expires in {s['expires_in_bars']} candles")
-        w(f"- Filter: daily EMA200 {'✅' if s['ema200_d'] else '❌'} · ADX {s['adx']} {'✅' if (s['adx'] or 0) > ADX_MIN else '❌'}"
-          f" → **{'PASSES FILTER' if s['filter_ok'] else 'FAILS FILTER (higher risk)'}**\n")
+        dx = "" if s["dxy_trend"] is None else f" · DXY {s['dxy_trend']} {'✅' if s['dxy_ok'] else '❌'}"
+        w(f"- Filter: daily EMA200 {'✅' if s['ema200_d'] else '❌'}{dx} · ADX {s['adx']} {'✅' if (s['adx'] or 0) > ADX_MIN else '❌'}"
+          f" → **{'A+ (ALL FILTERS)' if s['aplus_filter'] else 'PASSES FILTER' if s['filter_ok'] else 'FAILS FILTER (higher risk)'}**\n")
 
     w("## Latest structure")
     for e in st.events[-8:]:
@@ -165,7 +169,7 @@ def main() -> int:
         else:
             w(f"- **{tf}:** no finished trades")
     if bt_f.get("trades"):
-        w(f"- **With the daily EMA200 + ADX>{ADX_MIN:.0f} filter:** {bt_f['trades']} trade · win {bt_f['win_rate']:.0f}% · "
+        w(f"- **With the daily EMA200 + DXY filter:** {bt_f['trades']} trade · win {bt_f['win_rate']:.0f}% · "
           f"{bt_f['total_r']:+.1f}R · avg {bt_f['avg_r']:+.2f}R · max DD {bt_f['max_dd_r']:.1f}R")
     w(f"\n_Data: {data.source()}. "
       "Not financial advice. Always use a stop loss and risk management._")

@@ -1,6 +1,6 @@
 """Per-asset settings. All assets use the same SMC models; only these numbers differ.
 
-XAU (gold): research in research/ and README. Swing filter = daily EMA200 + 1H ADX>20.
+XAU (gold): research in research/ and README. Swing filter = daily EMA200 side + DXY against the trade (Dec 2026); ADX>20 on top = A+.
 BTC (bitcoin, Nov 2026 check on 2 years of 1H / 60 days of 15m from Yahoo BTC-USD):
   H1 swing, no filter        254 trades, +21R, avg +0.08R, max DD 15.5R (year 1 +13.5, year 2 +7.5)
   H1 swing + gold's filter    79 trades,  +3R (year 2 -8R)  -> no swing filter for BTC
@@ -20,7 +20,7 @@ ASSETS = {
         "pip": 0.10, "success_pips": 100,     # 100 pips = $10
         "cost": 0.4,                          # spread + slippage per trade, in price points
         "lot_mult": 1.0,                      # $ per 1-point move for 0.01 lot (1 oz)
-        "swing_filter": True, "weekend": False,
+        "swing_filter": True, "dxy_filter": True, "weekend": False,
     },
     "BTC": {
         "symbol": "BTC-USD", "name": "Bitcoin", "ticker": "BTCUSD",

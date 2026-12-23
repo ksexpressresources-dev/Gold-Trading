@@ -50,7 +50,7 @@ def _sessions(ts: pd.Timestamp) -> str:
 
 
 def run(m15: pd.DataFrame, h1: pd.DataFrame, d1: pd.DataFrame,
-        cfg: ScalpConfig | None = None) -> dict:
+        cfg: ScalpConfig | None = None, dxy: pd.DataFrame | None = None) -> dict:
     cfg = cfg or ScalpConfig()
     ecfg = engine.Config()
     st1 = engine.run(h1, ecfg, engine.trend_series(d1, ecfg))
@@ -64,7 +64,7 @@ def run(m15: pd.DataFrame, h1: pd.DataFrame, d1: pd.DataFrame,
         if e.kind in ("BOS", "CHoCH"):
             bos_at.setdefault(e.idx, set()).add(e.side)
 
-    filt = Filters(d1, h1)
+    filt = Filters(d1, h1, dxy)
     rows = []
     for s in st1.setups:
         t_ready = h1.index[s.created] + pd.Timedelta("1h")
@@ -125,7 +125,8 @@ def run(m15: pd.DataFrame, h1: pd.DataFrame, d1: pd.DataFrame,
                 r["state"] = "SKIP"
         fl = filt.at(r["entry_t"] if r["entry_t"] is not None else t15[-1] + pd.Timedelta("15min"), s.side)
         r["ema200_d"], r["adx"] = fl["ema200_d"], fl["adx"]
-        r["reco"] = fl["ema200_d"]          # passed testing: trade only on the daily-EMA200 side
+        r["dxy_ok"], r["dxy_trend"] = fl["dxy_ok"], fl["dxy_trend"]
+        r["reco"] = fl["swing_ok"]          # daily-EMA200 side, and against the dollar trend (gold)
         rows.append(r)
 
     done = [r for r in rows if r["result_r"] is not None]

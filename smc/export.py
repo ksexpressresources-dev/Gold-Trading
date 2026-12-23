@@ -42,6 +42,8 @@ def write(out: Path, *, symbol, tf, htf_tf, ltf, st, st_htf, signals, atr, price
             "fvg": bool(s["fvg"]), "htf_aligned": bool(s["htf_aligned"]),
             "expires_in_bars": s["expires_in_bars"], "new": bool(s["new"]),
             "ema200_d": bool(s["ema200_d"]), "adx": s["adx"], "filter_ok": bool(s["filter_ok"]),
+            "dxy_trend": s.get("dxy_trend"), "dxy_ok": bool(s.get("dxy_ok", True)), "dxy": s.get("dxy"),
+            "aplus_filter": bool(s.get("aplus_filter")),
         })
 
     levels = []

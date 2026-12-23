@@ -22,7 +22,8 @@ from pathlib import Path
 import pandas as pd
 
 from smc import data, engine, instruments, scalp, tracking
-from smc.indicators import Filters
+from smc import indicators
+from smc.indicators import Filters, load_dxy
 
 ROOT = Path(__file__).resolve().parent
 
@@ -60,11 +61,12 @@ def main() -> int:
     m15 = data.drop_unclosed(raw15, "15m")
     cfg = engine.Config()
     st = engine.run(h1, cfg, engine.trend_series(d1, cfg))
-    filt = Filters(d1, h1)
+    dxy = load_dxy() if asset.get("dxy_filter") else None
+    filt = Filters(d1, h1, dxy)
     now = pd.Timestamp.now(tz="UTC")
     since = now - pd.Timedelta(days=15)
     sw = tracking.swing_signals(h1, st, filt, since, use_filter=asset["swing_filter"])
-    sc = tracking.scalp_signals(m15, scalp.run(m15, h1, d1, scalp.ScalpConfig(cost=asset["cost"]))["rows"], since)
+    sc = tracking.scalp_signals(m15, scalp.run(m15, h1, d1, scalp.ScalpConfig(cost=asset["cost"]), dxy)["rows"], since)
     log, hourly, daily = tracking.build(h1, m15, sw, sc, now)
     bundle["t_log"], bundle["t_hourly"], bundle["t_daily"] = log, hourly, daily
 
@@ -73,6 +75,11 @@ def main() -> int:
             "live_price": round(float(raw15["close"].iloc[-1]), 5), "live_time": raw15.index[-1].strftime("%Y-%m-%dT%H:%M:%SZ"),
             "success_pips": tracking.SUCCESS_PIPS, "weekend": asset["weekend"],
             "pip": tracking.PIP}
+    if dxy is not None:   # today's dollar trend: gold buys only when "down", sells only when "up"
+        dc = dxy["close"]; de = dc.ewm(span=indicators.DXY_EMA, adjust=False).mean()
+        summ.update(dxy=round(float(dc.iloc[-1]), 2), dxy_ema=round(float(de.iloc[-1]), 2),
+                    dxy_trend="up" if dc.iloc[-1] > de.iloc[-1] else "down",
+                    dxy_time=dc.index[-1].strftime("%Y-%m-%dT%H:%M:%SZ"))
     for m, rows in (("h1", sw), ("m15", sc)):
         w = [r for r in rows if r["time"] >= week]
         s_, f_ = sum(r["status"] == "SUCCESS" for r in w), sum(r["status"] == "FAIL" for r in w)
