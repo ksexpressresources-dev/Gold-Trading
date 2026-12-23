@@ -14,8 +14,17 @@ SL beyond the sweep (+0.25 ATR), TP1 = 2R (close half, move SL to break-even), T
 **SELL:** mirror image. Grade: sweep + BOS + OB = **B** (3/5), +1 with FVG confluence, +1 with the daily bias → **A+**.
 
 ## M15 scalping model (`scalp.py`)
-**1H Order Block zone + 15m CHoCH/BOS confirmation.** Enter at the close of the 15m candle that breaks
-structure, SL beyond the 15m high/low inside the zone, take half at 1.5R and the rest at 3R.
+**Gold (since Dec 2026): Fibonacci 50-61.8% pullback + EMA 50/200** (`smc/scalp.py`), London + New York
+session (07:00-17:00 UTC). Wave = last confirmed 15m swing high/low (5 bars each side). Leading: price pulls
+back into 50-61.8% of the leg and a candle closes back with the leg. Lagging: price > EMA50 > EMA200 for
+buys (mirror for sells). SL beyond the last 5 candles + 0.25 ATR (min 1.5 ATR), half at 1.5R, rest at 3R,
+time exit after 32 candles. **A+ / Recommended** = also on the daily EMA 200 side and against the DXY trend.
+60 days of 15m gold: 31 trades, 48% win, +15.6R, max DD 2.5R; A+ 18 trades, +16.4R (+0.91R per trade in
+both halves). Chosen from 27 textbook combinations in `research/method_hunt.py` (see below).
+
+**Bitcoin and WTI** keep the older **1H Order Block zone + 15m CHoCH/BOS** model (`smc/scalp_smc.py`): the
+Fibonacci model lost money there (-8.6R and -7.8R in 60 days). Enter at the close of the 15m candle that
+breaks structure, SL beyond the 15m high/low inside the zone, half at 1.5R, rest at 3R.
 
 ## Indicator filters (`smc/indicators.py`)
 Gold rule since Dec 2026: **trade on the daily EMA200 side AND against the dollar trend**
@@ -40,7 +49,16 @@ thresholds chosen on year 1, judged on year 2):
 DXY is robust to the EMA length (20/50/100 all give +0.86 to +0.97R aligned, about 0R against).
 Scalp "Recommended" uses the same rule. The DXY filter applies to gold only (not Bitcoin or WTI).
 
-## Scalping research (`research/`)
+## Method hunt, Dec 2026 (`research/method_hunt.py`)
+Leading triggers (RSI pullback, Stochastic cross, Bollinger re-entry, daily pivot S/R, Fibonacci 50-61.8%) x
+lagging confirmations (EMA 200, EMA 50/200, MACD, ADX+DI, Supertrend, daily EMA200 + DXY), walk-forward:
+exit and session chosen on the first half, judged on the second.
+- **H1 (2 years):** the SMC order block + daily EMA200 + DXY stayed best (+0.58R / +0.78R per trade, 56% win
+  in the second half). Best textbook H1 method: Bollinger re-entry + EMA 200 in the NY session (+0.29R / +0.62R).
+- **M15 (60 days):** Fibonacci 50-61.8% + EMA 50/200 in London/NY (+0.37R / +0.97R, ~3 trades a week), positive
+  with EMA 200, DXY, ADX and Supertrend filters too (not with MACD). Results: `research/method_hunt.json`.
+
+## Scalping research, Nov 2026 (`research/`)
 Seven M15 methods were tested walk-forward on 60 days of 15m data with 0.4 points of cost per trade
 (`research/scalp_research.json`). Only the 1H zone + 15m CHoCH model held up:
 
@@ -118,7 +136,10 @@ Same models on WTI (`python radar.py --asset WTI`, Yahoo `CL=F` futures), on the
 Success target = **25 pips ($0.25)**, 1 pip = $0.01. $ risk per 0.01 lot (10 barrels) = stop distance × 10. Cost per scalp trade: $0.04.
 
 ## Matching your broker's price
-Gold uses COMEX futures (GC=F) and WTI uses NYMEX futures (CL=F) unless a Twelve Data key is set, and futures sit a few
-dollars away from broker spot/CFD prices. Each market page has a **Match my broker** button: type the price your broker
+Gold uses COMEX futures (GC=F) unless a Twelve Data key is set. Since Dec 2026 the futures are **shifted to an
+estimated spot price** automatically: gap = price x 2.5% per year x days to the contract's expiry (Yahoo names
+the contract, e.g. "Gold Feb 27"). Calibrated on XM (4 Dec, ~$20 gap) and OANDA (23 Dec, ~$16 gap); the result
+was within about $1 of OANDA:XAUUSD. Override the carry with the `GOLD_CARRY` environment variable.
+WTI uses NYMEX futures (CL=F), which sit a little away from broker CFD prices. Each market page has a **Match my broker** button: type the price your broker
 (e.g. XM MT5) shows, and the difference is saved on that device and applied to every price on the page (chart, zones,
 entry, SL, TP, tables). Reset puts it back. The big price number is the latest live price from each scan.

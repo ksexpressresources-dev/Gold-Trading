@@ -83,6 +83,8 @@ def scalp_signals(m15, rows, since):
     idx = m15.index
     for r in rows:
         executed = r["entry_t"] is not None and r["entry"] is not None
+        if not executed and r["state"] not in ("WATCH", "IN ZONE"):
+            continue          # Fibonacci legs that never triggered are not signals
         t = (r["entry_t"] + step) if executed else r["created"]
         if t < since:
             continue

@@ -200,6 +200,14 @@ WTI_JS = """<script>
   })();
 </script>"""
 
+SMC_SCALP_TEXT = [   # Bitcoin and WTI keep the 1H zone + 15m CHoCH scalp (the gold Fibonacci model lost money there)
+    ("Model: Fibonacci pullback + moving averages, London and New York sessions (15:00–01:00 MYT). Wave: the last 15m swing high and low form the leg. Leading: price pulls back into 50–61.8% of the leg and a candle closes back in the leg's direction. Lagging confirmation: EMA 50 and EMA 200 stacked the same way (price &gt; EMA50 &gt; EMA200 for buys). Enter at that candle's close, SL beyond the last 5 candles + buffer, take half at 1.5R and the rest at 3R, close after 8 hours if neither is hit. \"Recommended\" (A+) also agrees with the daily EMA 200 and the dollar trend (tested: +0.91R per trade in both halves).",
+     "Wait for price to enter the 1H Order Block zone, then for a 15m candle to break structure (CHoCH/BOS) in the setup's direction. Enter at that candle's close, SL beyond the 15m high/low inside the zone, take half at 1.5R and the rest at 3R. Take the ones marked \"Recommended\" (right side of the daily EMA 200). The gold Fibonacci scalp model lost money on this market in testing, so it is not used here."),
+    ("No active Fibonacci leg right now. Wait for a new swing to form.", "No active 1H zone right now. Wait for a new zone to form."),
+    ("Fibonacci 50–61.8% zone</span>", "1H zone</span>"),
+    ('<span class="name">Price vs Fibonacci zone</span>', '<span class="name">Price vs 1H zone</span>'),
+]
+
 PAGES = {
     "XAU": {
         "file": "gold.html", "data": "data/", "bundle": "reports/bundle.json", "research": "research/scalp_research.json",
@@ -217,9 +225,10 @@ PAGES = {
         "theme": "#060608", "site_bg": "#040405", "site_bg_m": "#e7e3dc",
         "pick": "linear-gradient(135deg, #ff8a1f, #ff3d71)", "glow": "rgba(255,106,43,.45)",
         "settings": ("window.GR_EVERY_MIN = 15; window.GR_DATA = 'data/btc/'; window.GR_SYM = 'BTC'; window.GR_TICKER = 'BTCUSD';"
-                     " window.GR_PIP = 1; window.GR_UNIT = 'USD'; window.GR_FILTER = false; window.GR_WEEKEND = true;"),
+                     " window.GR_PIP = 1; window.GR_UNIT = 'USD'; window.GR_FILTER = false; window.GR_WEEKEND = true; window.GR_SCALP = 'smc';"),
         "css": BTC_CSS,
         "replace": [
+            *SMC_SCALP_TEXT,
             ('class="gr" lang="en"', 'class="gr btc" lang="en"'),
             ('aria-label="Gold status. Press for details"', 'aria-label="Bitcoin status. Press for details"'),
             ('<div class="gr-avatar" aria-hidden="true">XAU</div>', '<div class="gr-avatar" aria-hidden="true">BTC</div>'),
@@ -250,9 +259,10 @@ PAGES = {
         "theme": "#03121a", "site_bg": "#020c12", "site_bg_m": "#dcebee",
         "pick": "linear-gradient(135deg, #5ee7df, #1f8fd6)", "glow": "rgba(46,200,220,.45)",
         "settings": ("window.GR_EVERY_MIN = 15; window.GR_DATA = 'data/wti/'; window.GR_SYM = 'WTI'; window.GR_TICKER = 'WTI';"
-                     " window.GR_PIP = 0.01; window.GR_UNIT = 'pips'; window.GR_FILTER = false;"),
+                     " window.GR_PIP = 0.01; window.GR_UNIT = 'pips'; window.GR_FILTER = false; window.GR_SCALP = 'smc';"),
         "css": WTI_CSS, "js": WTI_JS,
         "replace": [
+            *SMC_SCALP_TEXT,
             ('class="gr" lang="en"', 'class="gr wti" lang="en"'),
             ('aria-label="Gold status. Press for details"', 'aria-label="WTI crude oil status. Press for details"'),
             ('<div class="gr-avatar" aria-hidden="true">XAU</div>', '<div class="gr-avatar" aria-hidden="true">WTI</div>'),

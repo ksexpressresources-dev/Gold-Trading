@@ -434,7 +434,7 @@
       <div class="gr-dial" data-draw="m15-dial" data-source="s_signals"></div>
       <div class="gr-glass-box">
         <div class="gr-meas">
-          <div class="gr-meas-top"><div><span class="name">Price vs 1H zone</span><span class="ok" data-draw="m15-pos-ok" data-source="s_signals s_summary">—</span></div><div class="v"><span data-draw="m15-pos-v" data-source="s_summary" data-field="price" data-row="0">—</span></div></div>
+          <div class="gr-meas-top"><div><span class="name">Price vs Fibonacci zone</span><span class="ok" data-draw="m15-pos-ok" data-source="s_signals s_summary">—</span></div><div class="v"><span data-draw="m15-pos-v" data-source="s_summary" data-field="price" data-row="0">—</span></div></div>
           <div class="gr-slider" data-draw="m15-pos" data-source="s_signals s_summary"></div>
         </div>
       </div>
@@ -446,8 +446,8 @@
 
     <section class="gr-panel" id="m15-signal">
       <div class="gr-h"><h2>Signal scalp</h2><span class="gr-fresh" data-draw="fresh" data-source="t_summary" data-field="generated" data-row="0">—</span></div>
-      <p class="gr-note">Wait for price to enter the 1H Order Block zone, then for a 15m candle to break structure (CHoCH/BOS) in the setup's direction. Enter at that candle's close, SL beyond the 15m high/low inside the zone, take half at 1.5R and the rest at 3R. Take the ones marked "Recommended" (right side of the daily EMA 200 and against the dollar trend).</p>
-      <p class="gr-empty" id="no-signal" hidden>No active 1H zone right now. Wait for a new zone to form.</p>
+      <p class="gr-note">Model: Fibonacci pullback + moving averages, London and New York sessions (15:00–01:00 MYT). Wave: the last 15m swing high and low form the leg. Leading: price pulls back into 50–61.8% of the leg and a candle closes back in the leg's direction. Lagging confirmation: EMA 50 and EMA 200 stacked the same way (price &gt; EMA50 &gt; EMA200 for buys). Enter at that candle's close, SL beyond the last 5 candles + buffer, take half at 1.5R and the rest at 3R, close after 8 hours if neither is hit. "Recommended" (A+) also agrees with the daily EMA 200 and the dollar trend (tested: +0.91R per trade in both halves).</p>
+      <p class="gr-empty" id="no-signal" hidden>No active Fibonacci leg right now. Wait for a new swing to form.</p>
       <div class="gr-setups" data-draw="s-signals" data-source="s_signals"></div>
     </section>
 
@@ -461,7 +461,7 @@
       </div>
       <div class="gr-chartbox" data-draw="chart-m15" data-source="s_candles s_levels s_signals"></div>
       <div class="gr-legend" aria-hidden="true">
-        <span><i class="gr-sw" style="background: var(--gr-accent); opacity: .5"></i>1H zone</span>
+        <span><i class="gr-sw" style="background: var(--gr-accent); opacity: .5"></i>Fibonacci 50–61.8% zone</span>
         <span><i class="gr-sw" style="background: var(--gr-up); opacity: .45"></i>OB 15m bullish</span>
         <span><i class="gr-sw" style="background: var(--gr-dn); opacity: .45"></i>OB 15m bearish</span>
         <span><i class="gr-sw" style="border: 1px dashed var(--gr-muted)"></i>FVG 15m</span>
@@ -610,7 +610,7 @@
       },
       pickScalp: (rows) => rows.find((r) => r.fresh) || rows.find((r) => r.state === 'IN TRADE')
         || rows.find((r) => r.state === 'IN ZONE' && r.reco) || rows.find((r) => r.state === 'IN ZONE') || rows.find((r) => r.reco) || rows[0],
-      scalpWord: (r) => (r.fresh ? 'ENTER NOW' : r.state === 'IN TRADE' ? 'Running' : r.state === 'IN ZONE' ? 'Wait for 15m CHoCH' : 'Wait for price to reach the zone'),
+      scalpWord: (r) => (r.fresh ? 'ENTER NOW' : r.state === 'IN TRADE' ? 'Running' : r.state === 'IN ZONE' ? (window.GR_SCALP === 'smc' ? 'Wait for 15m CHoCH' : 'Wait for confirmation candle') : (window.GR_SCALP === 'smc' ? 'Wait for price to reach the zone' : 'Wait for the pullback')),
       pickSwing: (rows) => rows.find((r) => r.status === 'TRIGGER') || rows.find((r) => r.status === 'IN TRADE') || rows[0],
     };
     return G;
@@ -725,7 +725,7 @@
     const rows = G.rows('s_signals');
     if (!rows) { el.textContent = '—'; return; }
     const s = rows.length ? G.pickScalp(rows) : null;
-    el.textContent = s ? `${s.side} · zone ${G.f2(s.zone_bottom)}–${G.f2(s.zone_top)}${s.reco ? ' · recommended' : ''}` : 'Wait for a new 1H zone';
+    el.textContent = s ? `${s.side} · zone ${G.f2(s.zone_bottom)}–${G.f2(s.zone_top)}${s.reco ? ' · recommended' : ''}` : 'Wait for a new Fibonacci leg';
   });
 
   // last-24h price movement bars on the H1 card (like the vitals bars)
@@ -933,7 +933,7 @@
     const G = window.GR, rows = G.rows('s_signals');
     if (!rows) { el.textContent = '—'; return; }
     const s = rows.length ? G.pickScalp(rows) : null;
-    el.textContent = s ? `${s.side} · 1H zone grade ${s.grade}${s.reco ? ' · recommended' : ''}` : 'No active zone';
+    el.textContent = s ? `${s.side} · ${window.GR_SCALP === 'smc' ? '1H zone' : 'Fibonacci'} grade ${s.grade}${s.reco ? ' · recommended' : ''}` : 'No active leg';
   });
   dash.draw('m15-dial', (el) => {
     const G = window.GR, rows = G.rows('s_signals');
@@ -954,7 +954,7 @@
         labels: buy ? ['SL', 'Entry → TP1', 'TP 3R'] : ['TP 3R', 'TP1 ← Entry', 'SL'], aria: `Price ${G.f2(sum.price)} between SL and TP` });
     } else {
       slider(el, { min: Math.min(sum.price, s.zone_bottom) - 2 * a, max: Math.max(sum.price, s.zone_top) + 2 * a, lo: s.zone_bottom, hi: s.zone_top, val: sum.price,
-        labels: ['Below', '1H zone', 'Above'], aria: `Price ${G.f2(sum.price)} against the 1H zone` });
+        labels: ['Below', 'Fib zone', 'Above'], aria: `Price ${G.f2(sum.price)} against the Fibonacci zone` });
     }
   });
   dash.draw('m15-pos-ok', (el) => {
@@ -1006,25 +1006,25 @@
       const i = s.data.indexOf(r);
       const card = G.el('article', 'gr-setup'); card.dataset.side = r.side; card.id = `scalp-${i}`;
       const top = G.el('div', 'gr-setup-top');
-      top.append(G.el('span', 'gr-side ' + (r.side === 'BUY' ? 'gr-up' : 'gr-down'), r.side), G.el('span', 'gr-pill', `1H zone grade ${r.grade}`),
+      top.append(G.el('span', 'gr-side ' + (r.side === 'BUY' ? 'gr-up' : 'gr-down'), r.side), G.el('span', 'gr-pill', window.GR_SCALP === 'smc' ? `1H zone grade ${r.grade}` : `Fibonacci · grade ${r.grade}`),
         G.el('span', 'gr-st ' + (r.fresh ? 's-running' : r.state === 'IN TRADE' ? 's-success' : 's-waiting'), G.scalpWord(r)),
-        r.reco ? G.el('span', 'gr-reco', 'Recommended') : G.el('span', 'gr-pill', r.ema200_d ? 'Against the dollar trend' : 'Against daily EMA200'));
+        r.reco ? G.el('span', 'gr-reco', 'Recommended') : G.el('span', 'gr-pill', !r.ema_ok ? 'EMA 50/200 not aligned' : !r.ema200_d ? 'Against daily EMA200' : 'Against the dollar trend'));
       const steps = G.el('div', 'gr-steps');
       const level = r.state === 'WATCH' ? 1 : r.state === 'IN ZONE' ? 2 : 4;
-      [['1', '1H zone formed'], ['2', 'Price touched zone'], ['3', '15m CHoCH / BOS'], ['4', r.fresh ? 'ENTER now' : 'Entry']].forEach(([k, t], j) => {
+      [...(window.GR_SCALP === 'smc' ? [['1', '1H zone formed'], ['2', 'Price touched zone'], ['3', '15m CHoCH / BOS']] : [['1', 'Swing leg formed'], ['2', 'Pullback to 50–61.8%'], ['3', 'Confirm candle + EMA 50/200']]), ['4', r.fresh ? 'ENTER now' : 'Entry']].forEach(([k, t], j) => {
         const st = G.el('div', 'gr-step' + (j + 1 < level || (level === 4 && j < 3) ? ' done' : j + 1 === level || (level === 4 && j === 3) ? ' now' : ''));
         st.append(G.el('b', null, `Step ${k}`), t); steps.append(st);
       });
       const lv = G.el('div', 'gr-levels');
       const item = (lab, field, txt, cls, extra) => { const d = G.el('div', 'gr-lv ' + (extra || '')); d.append(G.el('span', 'lab', lab), G.mark(G.el('span', 'val ' + (cls || ''), txt), 's_signals', field, i)); return d; };
-      const zone = G.el('div', 'gr-lv'); zone.append(G.el('span', 'lab', '1H zone'));
+      const zone = G.el('div', 'gr-lv'); zone.append(G.el('span', 'lab', window.GR_SCALP === 'smc' ? '1H zone' : 'Fib 50–61.8%'));
       const zv = G.el('span', 'val'); zv.append(G.mark(G.el('span', null, G.f2(r.zone_bottom)), 's_signals', 'zone_bottom', i), ' – ', G.mark(G.el('span', null, G.f2(r.zone_top)), 's_signals', 'zone_top', i));
       zone.append(zv); lv.append(zone);
       if (r.entry != null) lv.append(item('Entry', 'entry', G.f2(r.entry), '', 'entry'), item('Stop loss', 'sl', G.f2(r.sl), 'gr-down'),
         item('TP1 (1.5R)', 'tp_half', G.f2(r.tp_half), 'gr-up'), item('TP2 (3R)', 'tp', G.f2(r.tp), 'gr-up'), item('Risk / 0.01 lot', r.risk_usd != null ? 'risk_usd' : 'risk', '$' + G.f2(r.risk_usd ?? r.risk)));
-      else lv.append(item('Distance to zone', 'dist', r.dist > 0 ? `${G.f2(r.dist)} pt` : 'In the zone'), item('Cancelled beyond', 'h1_sl', G.f2(r.h1_sl), 'gr-down'));
+      else lv.append(item('Distance to zone', 'dist', r.dist > 0 ? `${G.f2(r.dist)} pt` : 'In the zone'), item('Leg broken beyond', 'h1_sl', G.f2(r.h1_sl), 'gr-down'));
       const meta = G.el('div', 'gr-meta');
-      [r.action, `Daily EMA200: ${r.ema200_d ? 'aligned ✓' : 'against ✗'}`, `Zone since ${G.t(r.created)} MYT`, r.entry_time ? `CHoCH at ${G.t(r.entry_time)} MYT` : null]
+      [r.action, ...(r.leg_low != null ? [`Leg ${G.f2(r.leg_low)} – ${G.f2(r.leg_high)}`, `EMA 50/200: ${r.ema_ok ? 'aligned ✓' : 'not aligned ✗'}`] : []), `Daily EMA200: ${r.ema200_d ? 'aligned ✓' : 'against ✗'}`, ...(r.dxy_trend ? [`DXY ${r.dxy_trend}: ${r.dxy_ok ? 'aligned ✓' : 'against ✗'}`] : []), `Leg since ${G.t(r.created)} MYT`, r.entry_time ? `${window.GR_SCALP === 'smc' ? 'CHoCH' : 'Signal candle'} at ${G.t(r.entry_time)} MYT` : null]
         .filter(Boolean).forEach((t) => meta.append(G.el('span', null, t)));
       card.append(top, steps, lv, meta); el.append(card);
     });
@@ -1255,7 +1255,7 @@
     lines: (s) => [['Entry', s.entry, '#2962ff', 2], ['SL', s.sl, '#ef5350'], ['TP1', s.tp1, '#26a69a'], ['TP2', s.tp2, '#26a69a']],
   });
   window.GR.chart('chart-m15', 'm15', ['s_candles', 's_levels', 's_signals'], {
-    tf: '15m', show: 70, zoneLabel: (s) => `1H zone ${s.side}`,
+    tf: '15m', show: 70, zoneLabel: (s) => `${window.GR_SCALP === 'smc' ? '1H zone' : 'Fib zone'} ${s.side}`,
     lines: (s) => [['Entry', s.entry, '#2962ff', 2], ['SL', s.sl, '#ef5350'], ['TP 1.5R', s.tp_half, '#26a69a'], ['TP 3R', s.tp, '#26a69a']],
   });
 </script>

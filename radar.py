@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from smc import data, engine, instruments, scalp, tracking
+from smc import data, engine, instruments, scalp, scalp_smc, tracking
 from smc import indicators
 from smc.indicators import Filters, load_dxy
 
@@ -66,7 +66,8 @@ def main() -> int:
     now = pd.Timestamp.now(tz="UTC")
     since = now - pd.Timedelta(days=15)
     sw = tracking.swing_signals(h1, st, filt, since, use_filter=asset["swing_filter"])
-    sc = tracking.scalp_signals(m15, scalp.run(m15, h1, d1, scalp.ScalpConfig(cost=asset["cost"]), dxy)["rows"], since)
+    sc = tracking.scalp_signals(m15, (scalp if asset.get("scalp_model", "fib") == "fib" else scalp_smc).run(
+        m15, h1, d1, (scalp if asset.get("scalp_model", "fib") == "fib" else scalp_smc).ScalpConfig(cost=asset["cost"]), dxy)["rows"], since)
     log, hourly, daily = tracking.build(h1, m15, sw, sc, now)
     bundle["t_log"], bundle["t_hourly"], bundle["t_daily"] = log, hourly, daily
 
