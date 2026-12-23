@@ -1,0 +1,341 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// Gold Radar SMC: the same model as the Gold Radar scanner (github.com/ksexpressresources-dev/Gold-Trading).
+//
+// Model (tested walk-forward on 2 years of 1H gold):
+//   liquidity sweep -> break of structure (BOS/CHoCH) -> order block (OB)
+//   entry = 50% of the OB (limit), SL = beyond the sweep + 0.25 ATR, TP1 = 2R (close half, SL to BE), TP2 = next liquidity (min 3R)
+// Filter (gold):
+//   PASS = trade on the side of the daily EMA 200 AND against the dollar trend (DXY daily close vs its 20-day EMA)
+//   A+   = PASS and ADX(14) > 20
+// Use it on a 1H chart of OANDA:XAUUSD (other timeframes work, but the tests were done on 1H).
+// Not financial advice. Always use a stop loss and risk management.
+
+//@version=6
+indicator("Gold Radar SMC", shorttitle = "Gold Radar", overlay = true, max_boxes_count = 200, max_lines_count = 400, max_labels_count = 300, max_bars_back = 500)
+
+// ───────────────────────── inputs
+grpM = "Model"
+swingLen   = input.int(3, "Swing length (bars each side)", minval = 1, group = grpM)
+sweepLook  = input.int(40, "Sweep must be within N bars before the BOS", minval = 5, group = grpM)
+expiryBars = input.int(60, "Pending setup expires after N bars", minval = 5, group = grpM)
+obSearch   = input.int(6, "Bars to search back for the OB candle", minval = 1, group = grpM)
+slBufAtr   = input.float(0.25, "SL buffer beyond the sweep (x ATR)", step = 0.05, group = grpM)
+maxZoneAtr = input.float(3.0, "Skip OBs wider than (x ATR)", step = 0.5, group = grpM)
+
+grpF = "Filters"
+useEma   = input.bool(true, "Daily EMA 200 side", group = grpF)
+useDxy   = input.bool(true, "Against the dollar trend (DXY)", group = grpF)
+dxySym   = input.symbol("TVC:DXY", "Dollar index symbol", group = grpF)
+dxyLen   = input.int(20, "DXY EMA length (days)", minval = 2, group = grpF)
+adxMin   = input.float(20, "ADX for A+", group = grpF)
+onlyPass = input.bool(false, "Show only setups that pass the filter", group = grpF)
+
+grpV = "Display"
+showSweeps = input.bool(true, "Show liquidity sweeps", group = grpV)
+showBos    = input.bool(true, "Show BOS / CHoCH", group = grpV)
+showPanel  = input.bool(true, "Show status panel", group = grpV)
+keepDone   = input.int(6, "Finished setups kept on chart", minval = 0, maxval = 30, group = grpV)
+cBuy  = input.color(#3ddc97, "Buy colour", group = grpV)
+cSell = input.color(#ff6b81, "Sell colour", group = grpV)
+cGold = input.color(#e8c25a, "Entry colour", group = grpV)
+
+// ───────────────────────── filters (only closed daily bars: no repainting)
+emaGap  = request.security(syminfo.tickerid, "D", close[1] - ta.ema(close, 200)[1], lookahead = barmerge.lookahead_on)
+emaD    = request.security(syminfo.tickerid, "D", ta.ema(close, 200)[1], lookahead = barmerge.lookahead_on)
+dxyGap  = request.security(dxySym, "D", close[1] - ta.ema(close, dxyLen)[1], lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+dxyLast = request.security(dxySym, "D", close[1], lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true)
+[diPlus, diMinus, adxV] = ta.dmi(14, 14)
+atrV = ta.atr(14)
+
+// side: 1 = buy, -1 = sell
+emaOk(int sd) => not useEma or (not na(emaGap) and emaGap * sd > 0)
+dxyOk(int sd) => not useDxy or na(dxyGap) or dxyGap * sd < 0     // gold moves against the dollar
+passOk(int sd) => emaOk(sd) and dxyOk(sd)
+aplusOk(int sd) => passOk(sd) and adxV > adxMin
+
+// ───────────────────────── setup object
+type Setup
+    int   side        // 1 buy, -1 sell
+    int   created
+    float top
+    float bot
+    float entry
+    float sl
+    float tp1
+    float tp2
+    float risk
+    string status     // PENDING FILLED WIN LOSS EXPIRED MISSED REPLACED
+    bool  tp1Hit
+    bool  pass
+    bool  aplus
+    string grade
+    box   zone
+    line  lEntry
+    line  lSl
+    line  lTp1
+    line  lTp2
+    label tag
+
+var array<Setup> active = array.new<Setup>()
+var array<Setup> done   = array.new<Setup>()
+
+// ───────────────────────── structure state
+var float shPx = na
+var int   shIdx = na
+var float slPx = na
+var int   slIdx = na
+var bool  shBroken = false
+var bool  slBroken = false
+var string trend = "none"
+var array<float> liqHi  = array.new<float>()
+var array<int>   liqHiI = array.new<int>()
+var array<float> liqLo  = array.new<float>()
+var array<int>   liqLoI = array.new<int>()
+var int   bullSweepIdx = na     // sell-side liquidity taken (fuel for buys)
+var float bullSweepLow = na
+var int   bearSweepIdx = na     // buy-side liquidity taken (fuel for sells)
+var float bearSweepHigh = na
+
+// 1. confirm swing points (needs swingLen bars on the right)
+ph = ta.pivothigh(high, swingLen, swingLen)
+pl = ta.pivotlow(low, swingLen, swingLen)
+if not na(ph)
+    shPx := ph
+    shIdx := bar_index - swingLen
+    shBroken := false
+    liqHi.push(ph)
+    liqHiI.push(shIdx)
+if not na(pl)
+    slPx := pl
+    slIdx := bar_index - swingLen
+    slBroken := false
+    liqLo.push(pl)
+    liqLoI.push(slIdx)
+
+// keep the liquidity lists small (oldest untouched levels drop off)
+while liqHi.size() > 60
+    liqHi.shift()
+    liqHiI.shift()
+while liqLo.size() > 60
+    liqLo.shift()
+    liqLoI.shift()
+
+// 2. liquidity sweeps: wick through a level, close back inside
+sweptHi = false
+sweptLo = false
+if liqHi.size() > 0
+    for i = liqHi.size() - 1 to 0
+        lv = liqHi.get(i)
+        if liqHiI.get(i) < bar_index and high > lv
+            if close < lv
+                sweptHi := true
+            liqHi.remove(i)
+            liqHiI.remove(i)
+if liqLo.size() > 0
+    for i = liqLo.size() - 1 to 0
+        lv = liqLo.get(i)
+        if liqLoI.get(i) < bar_index and low < lv
+            if close > lv
+                sweptLo := true
+            liqLo.remove(i)
+            liqLoI.remove(i)
+if sweptHi
+    bearSweepIdx := bar_index
+    bearSweepHigh := high
+if sweptLo
+    bullSweepIdx := bar_index
+    bullSweepLow := low
+plotshape(showSweeps and sweptHi, "Buy-side sweep", shape.xcross, location.abovebar, color.new(cSell, 20), size = size.tiny)
+plotshape(showSweeps and sweptLo, "Sell-side sweep", shape.xcross, location.belowbar, color.new(cBuy, 20), size = size.tiny)
+
+// helpers
+f2(float v) => str.tostring(v, format.mintick)
+
+clearDraw(Setup s) =>
+    s.zone.delete()
+    s.lEntry.delete()
+    s.lSl.delete()
+    s.lTp1.delete()
+    s.lTp2.delete()
+    s.tag.delete()
+
+finish(Setup s, string st) =>
+    s.status := st
+    s.zone.set_right(bar_index)
+    s.zone.set_bgcolor(color.new(color.gray, 88))
+    s.zone.set_border_color(color.new(color.gray, 60))
+    for l in array.from(s.lEntry, s.lSl, s.lTp1, s.lTp2)
+        l.set_x2(bar_index)
+        l.set_extend(extend.none)
+        l.set_color(color.new(color.gray, 50))
+    s.tag.set_text(s.tag.get_text() + "\n" + st)
+    done.push(s)
+    if done.size() > keepDone
+        clearDraw(done.shift())
+
+newSetup(int sd, int swingIdx, float bosLevel) =>
+    Setup result = na
+    back = bar_index - swingIdx
+    if back > 0 and back < 400
+        // leg origin = extreme between the broken swing and the BOS candle
+        int org = 0
+        for k = 0 to back
+            if sd == 1 ? low[k] < low[org] : high[k] > high[org]
+                org := k
+        // OB = last opposite candle at/before the origin
+        int ob = org
+        for k = org to org + obSearch
+            if sd == 1 ? close[k] < open[k] : close[k] > open[k]
+                ob := k
+                break
+        top = sd == 1 ? high[ob] : math.max(high[ob], high[org])
+        bot = sd == 1 ? math.min(low[ob], low[org]) : low[ob]
+        sweepIdx = sd == 1 ? bullSweepIdx : bearSweepIdx
+        hasSweep = not na(sweepIdx) and bar_index - sweepIdx <= sweepLook
+        if hasSweep and top > bot and top - bot <= maxZoneAtr * atrV
+            ext = sd == 1 ? math.min(bot, bullSweepLow) : math.max(top, bearSweepHigh)
+            entry = (top + bot) / 2
+            sl = ext - sd * slBufAtr * atrV
+            risk = (entry - sl) * sd
+            float legExt = sd == 1 ? high : low       // extreme of the leg from the origin to now
+            for k = 0 to org
+                legExt := sd == 1 ? math.max(legExt, high[k]) : math.min(legExt, low[k])
+            tp1 = entry + sd * 2 * risk
+            tp2 = sd == 1 ? math.max(legExt, entry + 3 * risk) : math.min(legExt, entry - 3 * risk)
+            pass = passOk(sd)
+            ap = aplusOk(sd)
+            if risk > 0 and (pass or not onlyPass)
+                c = sd == 1 ? cBuy : cSell
+                x0 = bar_index - ob
+                bx = box.new(x0, top, bar_index + 1, bot, border_color = color.new(c, 40), bgcolor = color.new(c, 85), extend = extend.right)
+                le = line.new(bar_index, entry, bar_index + 1, entry, color = cGold, width = 2, extend = extend.right)
+                ls = line.new(bar_index, sl, bar_index + 1, sl, color = cSell, style = line.style_dashed, extend = extend.right)
+                l1 = line.new(bar_index, tp1, bar_index + 1, tp1, color = cBuy, style = line.style_dotted, extend = extend.right)
+                l2 = line.new(bar_index, tp2, bar_index + 1, tp2, color = cBuy, style = line.style_dashed, extend = extend.right)
+                grade = ap ? "A+" : pass ? "PASS" : "FAILS FILTER"
+                txt = (sd == 1 ? "BUY" : "SELL") + " · " + grade + "\nEntry " + f2(entry) + "  SL " + f2(sl) + "\nTP1 " + f2(tp1) + "  TP2 " + f2(tp2)
+                tg = label.new(bar_index, sd == 1 ? bot : top, txt, style = sd == 1 ? label.style_label_up : label.style_label_down,
+                     color = color.new(pass ? c : color.gray, pass ? 10 : 40), textcolor = color.black, size = size.small)
+                result := Setup.new(sd, bar_index, top, bot, entry, sl, tp1, tp2, risk, "PENDING", false, pass, ap, grade, bx, le, ls, l1, l2, tg)
+    result
+
+// 3. break of structure on a candle CLOSE beyond the latest swing
+newBuy  = false
+newSell = false
+Setup made = na
+if not na(shPx) and not shBroken and close > shPx
+    if showBos
+        line.new(shIdx, shPx, bar_index, shPx, color = color.new(cBuy, 30), style = line.style_dotted)
+        label.new(math.round((shIdx + bar_index) / 2), shPx, trend == "bear" ? "CHoCH" : "BOS", style = label.style_none, textcolor = cBuy, size = size.tiny)
+    trend := "bull"
+    shBroken := true
+    made := newSetup(1, shIdx, shPx)
+    if not na(made)
+        newBuy := true
+        // a newer setup on the same side replaces older pending ones
+        if active.size() > 0
+            for i = active.size() - 1 to 0
+                s = active.get(i)
+                if s.side == 1 and s.status == "PENDING"
+                    active.remove(i)
+                    clearDraw(s)
+        active.push(made)
+if not na(slPx) and not slBroken and close < slPx
+    if showBos
+        line.new(slIdx, slPx, bar_index, slPx, color = color.new(cSell, 30), style = line.style_dotted)
+        label.new(math.round((slIdx + bar_index) / 2), slPx, trend == "bull" ? "CHoCH" : "BOS", style = label.style_none, textcolor = cSell, size = size.tiny)
+    trend := "bear"
+    slBroken := true
+    made := newSetup(-1, slIdx, slPx)
+    if not na(made)
+        newSell := true
+        if active.size() > 0
+            for i = active.size() - 1 to 0
+                s = active.get(i)
+                if s.side == -1 and s.status == "PENDING"
+                    active.remove(i)
+                    clearDraw(s)
+        active.push(made)
+
+// 4. manage setups (from the bar after creation)
+string evt = ""
+if active.size() > 0
+    for i = active.size() - 1 to 0
+        s = active.get(i)
+        if s.created < bar_index
+            buy = s.side == 1
+            name = (buy ? "BUY " : "SELL ") + s.grade
+            string fin = ""
+            if s.status == "PENDING"
+                if bar_index - s.created > expiryBars
+                    fin := "EXPIRED"
+                else if buy ? high >= s.tp1 : low <= s.tp1
+                    fin := "MISSED"
+                else if buy ? low <= s.entry : high >= s.entry
+                    s.status := "FILLED"
+                    s.tag.set_text(s.tag.get_text() + "\nFILLED")
+                    evt += name + " filled at " + f2(s.entry) + "\n"
+                    if buy ? low <= s.sl : high >= s.sl
+                        fin := "LOSS"
+            else if s.status == "FILLED"
+                stopPx = s.tp1Hit ? s.entry : s.sl
+                if buy ? low <= stopPx : high >= stopPx
+                    fin := s.tp1Hit ? "WIN (TP1 + BE)" : "LOSS"
+                else
+                    if not s.tp1Hit and (buy ? high >= s.tp1 : low <= s.tp1)
+                        s.tp1Hit := true
+                        s.lSl.set_y1(s.entry)
+                        s.lSl.set_y2(s.entry)
+                        evt += name + " TP1 hit: close half, SL to break-even " + f2(s.entry) + "\n"
+                    if buy ? high >= s.tp2 : low <= s.tp2
+                        fin := "WIN (TP2)"
+            if fin != ""
+                if s.status == "FILLED" or fin == "LOSS"
+                    evt += name + " closed: " + fin + "\n"
+                active.remove(i)
+                finish(s, fin)
+
+// ───────────────────────── alerts (create one alert: "Any alert() function call", once per bar close)
+if barstate.isconfirmed
+    if newBuy or newSell
+        s = active.last()
+        msg = "Gold Radar: NEW " + (s.side == 1 ? "BUY" : "SELL") + " setup (" + s.grade + ") on " + syminfo.ticker +
+             "\nZone " + f2(s.bot) + " - " + f2(s.top) + "\nEntry " + f2(s.entry) + "  SL " + f2(s.sl) + "\nTP1 " + f2(s.tp1) + "  TP2 " + f2(s.tp2)
+        if s.pass or not onlyPass
+            alert(msg, alert.freq_once_per_bar_close)
+    if evt != ""
+        alert("Gold Radar " + syminfo.ticker + ":\n" + evt, alert.freq_once_per_bar_close)
+bool newPass = na(made) ? false : made.pass
+alertcondition((newBuy or newSell) and newPass, "New setup that passes the filter", "Gold Radar: new setup that passes the filter on {{ticker}} at {{close}}")
+
+// ───────────────────────── status panel
+var table panel = table.new(position.top_right, 2, 9, bgcolor = color.new(#1b1430, 8), border_color = color.new(#5b4a8a, 40), border_width = 1, frame_color = color.new(#e8c25a, 40), frame_width = 1)
+cell(int r, string k, string v, color vc) =>
+    panel.cell(0, r, k, text_color = color.new(#cfc4ee, 0), text_size = size.small, text_halign = text.align_left)
+    panel.cell(1, r, v, text_color = vc, text_size = size.small, text_halign = text.align_right)
+
+if showPanel and barstate.islast
+    panel.cell(0, 0, "GOLD RADAR", text_color = cGold, text_size = size.normal)
+    panel.cell(1, 0, timeframe.period == "60" ? "1H" : timeframe.period + " (tested on 1H)", text_color = color.new(#cfc4ee, 0), text_size = size.small)
+    emaTxt = na(emaGap) ? "n/a" : (emaGap > 0 ? "above " : "below ") + f2(emaD)
+    cell(1, "Daily EMA 200", emaTxt, na(emaGap) ? color.gray : emaGap > 0 ? cBuy : cSell)
+    dxyTxt = na(dxyGap) ? "n/a" : str.tostring(dxyLast, "#.00") + (dxyGap > 0 ? " · dollar UP" : " · dollar DOWN")
+    cell(2, "DXY vs EMA " + str.tostring(dxyLen), dxyTxt, na(dxyGap) ? color.gray : dxyGap > 0 ? cSell : cBuy)
+    cell(3, "ADX 14", str.tostring(adxV, "#.0") + (adxV > adxMin ? " · trending" : " · weak"), adxV > adxMin ? cBuy : color.new(#b9a8e8, 0))
+    allowBuy = passOk(1)
+    allowSell = passOk(-1)
+    allowTxt = allowBuy and allowSell ? "BUY and SELL" : allowBuy ? "BUY only" : allowSell ? "SELL only" : "NO TRADE (filters disagree)"
+    cell(4, "Allowed", allowTxt + (aplusOk(1) or aplusOk(-1) ? " · A+ possible" : ""), allowBuy ? cBuy : allowSell ? cSell : color.gray)
+    cell(5, "Structure 1H", trend == "bull" ? "BULLISH" : trend == "bear" ? "BEARISH" : "—", trend == "bull" ? cBuy : trend == "bear" ? cSell : color.gray)
+    string st = "No active setup: wait"
+    string lv = ""
+    color sc = color.new(#b9a8e8, 0)
+    if active.size() > 0
+        s = active.last()
+        inZone = close <= s.top and close >= s.bot
+        st := (s.side == 1 ? "BUY " : "SELL ") + s.grade + " · " + (s.status == "FILLED" ? (s.tp1Hit ? "running, SL at BE" : "in trade") : inZone ? "ENTRY ZONE NOW" : "wait for retrace")
+        lv := "E " + f2(s.entry) + "  SL " + f2(s.sl) + "  TP1 " + f2(s.tp1) + "  TP2 " + f2(s.tp2)
+        sc := s.pass ? (s.side == 1 ? cBuy : cSell) : color.gray
+    cell(6, "Setup", st, sc)
+    cell(7, "Levels", lv == "" ? "—" : lv, color.new(#f3ecff, 0))
+    cell(8, "Rule", "TP1 = close half, SL to BE", color.new(#8f84b3, 0))
