@@ -3,10 +3,12 @@
 Spot gold (XAU/USD) comes from Twelve Data, which matches broker and TradingView
 XAUUSD prices. The API key is injected by the session's network proxy, so the code
 sends a placeholder header. If Twelve Data fails, we fall back to Yahoo's gold
-futures (GC=F), which trade a few dollars above spot; `source()` says which was used.
+futures (GC=F), shifted down to an estimated spot price (see `spot_basis`), so levels sit
+close to OANDA / XM XAUUSD; `source()` says which was used.
 """
 from __future__ import annotations
 
+import calendar
 import os
 import pickle
 import time
@@ -29,6 +31,33 @@ CACHE = Path(__file__).resolve().parents[1] / "reports" / "cache"
 CACHE_MAX_AGE = 600  # seconds: one scan run reuses candles instead of calling the API again
 
 _used: dict[str, str] = {}
+_meta: dict[str, dict] = {}
+_basis: dict[str, float] = {}
+
+# Futures-to-spot carry, per year. Calibrated on two broker checks: 4 Dec 2026 (XM, ~$20 below
+# GC=F with 82 days to expiry) and 23 Dec 2026 (OANDA, ~$16 below with 63 days) -> 2.4-2.6%.
+CARRY = float(os.environ.get("GOLD_CARRY", "0.025"))
+MONTHS = {m: i for i, m in enumerate(calendar.month_abbr) if m}
+
+
+def _last_trade_day(year: int, month: int) -> pd.Timestamp:
+    """COMEX gold: third-last business day of the contract month."""
+    days = pd.bdate_range(f"{year}-{month:02d}-01", periods=31)
+    days = days[days.month == month]
+    return pd.Timestamp(days[-3]).tz_localize("UTC") + pd.Timedelta(hours=17, minutes=30)
+
+
+def spot_basis(price: float, contract: str | None, now: pd.Timestamp | None = None) -> float:
+    """Estimated futures minus spot in dollars, from days to the contract's expiry.
+    contract is Yahoo's shortName, e.g. "Gold Feb 27"."""
+    now = now or pd.Timestamp.now(tz="UTC")
+    try:
+        _, mon, yy = contract.split()[-3:]
+        exp = _last_trade_day(2000 + int(yy), MONTHS[mon[:3].title()])
+    except Exception:  # unknown name -> assume ~2 months, the usual front-month distance
+        exp = now + pd.Timedelta(days=60)
+    days = max((exp - now).total_seconds() / 86400, 0.0)
+    return round(price * CARRY * days / 365, 2)
 
 
 def source() -> str:
@@ -39,7 +68,10 @@ def source() -> str:
     if vals == {SPOT}:
         return "XAU/USD spot (Twelve Data)"
     if vals == {FALLBACK}:
-        return "GC=F gold futures (Yahoo, fallback)"
+        b = _basis.get(FALLBACK)
+        name = (_meta.get(FALLBACK) or {}).get("shortName", "GC=F")
+        return (f"GC=F gold futures ({name}) adjusted to spot, est. -{b:.2f}" if b
+                else "GC=F gold futures (Yahoo, fallback)")
     if vals == {"BTC-USD"}:
         return "BTC-USD (Yahoo Finance)"
     if vals == {"CL=F"}:
@@ -97,7 +129,16 @@ def fetch(symbol: str = SPOT, interval: str = "15m", range_: str | None = None,
             return df
         except Exception as e:  # no key, quota or network: keep the scanner alive
             print(f"[data] spot XAU/USD unavailable ({e}); using {FALLBACK}")
-            symbol = FALLBACK
+            _used[interval] = FALLBACK
+            df = _fetch_yahoo(FALLBACK, interval, range_, retries)
+            # one shift for all bars: SMC levels, EMAs and ATR are unchanged relative to price
+            b = _basis.get(FALLBACK)
+            if b is None:
+                b = _basis[FALLBACK] = spot_basis(float(df["close"].iloc[-1]),
+                                                  (_meta.get(FALLBACK) or {}).get("shortName"))
+            for k in ("open", "high", "low", "close"):
+                df[k] = df[k] - b
+            return df
     _used[interval] = symbol
     return _fetch_yahoo(symbol, interval, range_, retries)
 
@@ -116,6 +157,7 @@ def _fetch_yahoo(symbol: str, interval: str, range_: str | None, retries: int) -
             if not chart["result"]:
                 raise RuntimeError(f"Yahoo error: {chart['error']}")
             res = chart["result"][0]
+            _meta[symbol] = res.get("meta") or {}
             q = res["indicators"]["quote"][0]
             df = pd.DataFrame(
                 {"open": q["open"], "high": q["high"], "low": q["low"],

@@ -8,7 +8,8 @@
   const FILES = { research: BASE + 'research.json' };
 
   // ---- "Match my broker": one price difference per market, saved on this device ----
-  const OFF_KEY = 'smc-broker-offset-' + (window.GR_SYM || 'XAU');
+  const OFF_KEY = 'smc-broker-offset-v2-' + (window.GR_SYM || 'XAU');
+  // v2 (Dec 2026): gold data is now auto-adjusted from futures to spot, so older offsets are dropped
   const PRICE_KEYS = ['open', 'high', 'low', 'close', 'price', 'entry', 'sl', 'tp', 'tp1', 'tp2', 'tp_half',
     'zone_top', 'zone_bottom', 'top', 'bottom', 'h1_sl', 'live_price'];
   const readOffset = () => { try { return parseFloat(localStorage.getItem(OFF_KEY)) || 0; } catch (e) { return 0; } };
