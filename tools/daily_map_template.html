@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gold daily map</title>
+<meta name="claude:search" content="A one-day trading map for gold (XAUUSD) in Malaysia time, GMT+8. A price chart of today's 15-minute candles runs across a 24-hour timeline with the Asia, London and New York sessions shaded and the London and New York opens marked, plus support and resistance zones. Below it are the bias, a session-by-session plan with buy and sell scenarios, and the key levels. Like a trader's daily game plan or session map.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f2ff,#1a1028);--card:light-dark(#ffffff,#24173a);--ink:light-dark(#1c1230,#f3ecff);--mute:light-dark(#6b5f86,#b7a9d6);--line:light-dark(#e2d9f5,#3a2b57);--gold:light-dark(#a8740c,#f0c45a);--up:light-dark(#11875a,#3ddc97);--dn:light-dark(#d23a4f,#ff6b81);--asia:light-dark(#efe8fb,#221636);--lon:light-dark(#e6efff,#1c2346);--ny:light-dark(#fff1dc,#33241a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:4px 0 8px;font-weight:800}
+.sub{color:var(--mute);margin:0 0 16px}
+.kpis{display:flex;flex-wrap:wrap;gap:10px 26px;margin:0 0 14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.kpi b{display:block;font-size:24px;line-height:1.1}.kpi span{color:var(--mute);font-size:13px}
+.kpi.sell b{color:var(--dn)}.kpi.gold b{color:var(--gold)}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:8px}
+svg{display:block;width:100%;height:clamp(360px,58vh,560px)}
+svg text{font:12px Manrope,system-ui,sans-serif;fill:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:8px 4px 0}
+h2{font-size:24px;line-height:1.15;margin:30px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h3{margin:0 0 4px;font-size:17px}.card .t{color:var(--gold);font-weight:700;font-size:14px}
+.card p,.card li{margin:6px 0;font-size:15px}.card ul{padding-left:18px;margin:6px 0}
+.card.lon{background:var(--lon)}.card.ny{background:var(--ny)}.card.asia{background:var(--asia)}
+.s{color:var(--dn);font-weight:700}.b{color:var(--up);font-weight:700}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+td,th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:15px;vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:13px}
+td.p{font-weight:700;white-space:nowrap}
+.r td.p{color:var(--dn)}.su td.p{color:var(--up)}.now td{background:light-dark(#fff7e0,#3a2c12)}
+.warn{border-left:4px solid var(--gold)}
+@media(max-width:600px){table{font-size:13px}td,th{padding:8px}}
+</style></head><body><div class="wrap">
+__BODY__
+</div>
+<script>
+{
+const C=__CANDLES__, NOW=__NOWMIN__, LO=__LO__, HI=__HI__;
+const zones=__ZONES__;
+const ses=[[60,540,'asia','Asia'],[540,720,'lon','London kill zone'],[840,1020,'ny','NY kill zone']];
+const marks=[[600,'London open 16:00'],[900,'NY open 21:00'],[990,'US stocks 22:30'],[1080,'London close 00:00']];
+const svg=document.getElementById('map'), NS='http://www.w3.org/2000/svg';
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function el(t,a,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;svg.appendChild(e);return e}
+function draw(){
+ svg.replaceChildren();
+ const W=svg.clientWidth,H=svg.clientHeight,L=8,R=W<560?92:150,T=26,B=30;
+ const lo=LO,hi=HI, x=m=>L+(m/1440)*(W-L-R), y=p=>T+(hi-p)/(hi-lo)*(H-T-B);
+ for(const [a,b,k,n] of ses){el('rect',{x:x(a),y:T,width:x(b)-x(a),height:H-T-B,fill:css('--'+k)});el('text',{x:x(a)+6,y:T-8,'font-weight':700,style:'fill:var(--ink)'},W<560?n.split(' ')[0]:n)}
+ for(let p=Math.ceil(LO/20)*20;p<=HI;p+=20){el('line',{x1:L,x2:W-R,y1:y(p),y2:y(p),stroke:css('--line')});el('text',{x:W-R+6,y:y(p)+4},p.toLocaleString())}
+ for(const [a,b,k,n] of zones){const c=k=='r'?css('--dn'):css('--up');el('rect',{x:L,y:y(b),width:W-R-L,height:Math.max(2,y(a)-y(b)),fill:c,'fill-opacity':.13,stroke:c,'stroke-opacity':.35});}
+ // labels on the right, spaced apart
+ let used=[];for(const [a,b,k,n] of zones){let yy=y((a+b)/2)+4;while(used.some(u=>Math.abs(u-yy)<14))yy+=14;used.push(yy);if(W>=560)el('text',{x:W-R+46,y:yy,style:'fill:'+(k=='r'?'var(--dn)':'var(--up)'),'font-weight':700},n)}
+ marks.forEach(([m,n],i)=>{el('line',{x1:x(m),x2:x(m),y1:T,y2:H-B,stroke:css('--gold'),'stroke-dasharray':'4 4','stroke-width':1.5});el('text',{x:x(m)+4,y:H-B-8-(i%2)*16-(i==3?32:0),style:'fill:var(--gold)','font-weight':700},W<560?n.split(' ').slice(-1)[0]:n)})
+ for(let h=0;h<=24;h+=3){const m=h*60;el('text',{x:x(m),y:H-10,'text-anchor':h==0?'start':h==24?'end':'middle'},String((6+h)%24).padStart(2,'0')+':00')}
+ const bw=Math.max(1.5,(x(15)-x(0))*.7);
+ for(const [m,o,h,l,c] of C){const col=c>=o?css('--up'):css('--dn'),cx=x(m+7.5);el('line',{x1:cx,x2:cx,y1:y(h),y2:y(l),stroke:col});el('rect',{x:cx-bw/2,y:y(Math.max(o,c)),width:bw,height:Math.max(1,Math.abs(y(o)-y(c))),fill:col})}
+ el('line',{x1:x(NOW),x2:x(NOW),y1:T,y2:H-B,stroke:css('--ink'),'stroke-width':1.5});
+ el('text',{x:x(NOW)+4,y:T+14,style:'fill:var(--ink)','font-weight':700},'now');
+ const pts=__PATH__;
+ if(pts.length){el('polyline',{points:pts.map(([m,p])=>x(m)+','+y(p)).join(' '),fill:'none',stroke:css('--gold'),'stroke-width':2,'stroke-dasharray':'2 5','stroke-linecap':'round'});const [lm,lp]=pts[pts.length-1];el('text',{x:x(lm)+6,y:y(lp)+4,style:'fill:var(--gold)','font-weight':700},'plan path')}
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}
+</script></body></html>
