@@ -201,6 +201,11 @@ def main() -> int:
     st = engine.run(h1, engine.Config(), engine.trend_series(d1, engine.Config()))
     bands = [(o.bottom, o.top, f"{'bullish' if o.side == 'bull' else 'bearish'} 1H order block") for o in st.obs if not o.mitigated]
     bands += [(g.bottom, g.top, f"{'bullish' if g.side == 'bull' else 'bearish'} 1H gap") for g in st.fvgs if not g.filled]
+    # a very wide OB/gap would swallow every level inside it: keep only its edge nearest to price
+    wide = [z for z in bands if z[1] - z[0] > 2 * atr_h]
+    bands = [z for z in bands if z[1] - z[0] <= 2 * atr_h]
+    for lo_, hi_, lab in wide:
+        pts.append((hi_ if hi_ < price else lo_ if lo_ > price else price, f"edge of a wide {lab.replace('1H ', '1H ')} ({f(lo_)}–{f(hi_)})"))
     zones = build_zones(pts, bands, price, 1.1 * atr_d, max(3.0, 0.25 * atr_h))
     above = sorted([z for z in zones if z["kind"] == "r"], key=lambda z: z["lo"])[:4]
     below = sorted([z for z in zones if z["kind"] == "s"], key=lambda z: -z["hi"])[:4]
