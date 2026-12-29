@@ -33,13 +33,15 @@ th{color:var(--mute);font-weight:600;font-size:13px}
 td.p{font-weight:700;white-space:nowrap}
 .r td.p{color:var(--dn)}.su td.p{color:var(--up)}.now td{background:light-dark(#fff7e0,#3a2c12)}
 .warn{border-left:4px solid var(--gold)}
+.bar{display:inline-block;width:90px;height:8px;border-radius:4px;background:var(--line);vertical-align:middle;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
+.scroll{overflow-x:auto}.scroll table{min-width:560px}
 @media(max-width:600px){table{font-size:13px}td,th{padding:8px}}
 </style></head><body><div class="wrap">
 __BODY__
 </div>
 <script>
 {
-const C=__CANDLES__, NOW=__NOWMIN__, LO=__LO__, HI=__HI__;
+const C=__CANDLES__, TF=__TF__, NOW=__NOWMIN__, LO=__LO__, HI=__HI__;
 const zones=__ZONES__;
 const ses=[[60,540,'asia','Asia'],[540,720,'lon','London kill zone'],[840,1020,'ny','NY kill zone']];
 const marks=[[600,'London open 16:00'],[900,'NY open 21:00'],[990,'US stocks 22:30'],[1080,'London close 00:00']];
@@ -56,9 +58,9 @@ function draw(){
  // labels on the right, spaced apart
  let used=[];for(const [a,b,k,n] of zones){let yy=y((a+b)/2)+4;while(used.some(u=>Math.abs(u-yy)<14))yy+=14;used.push(yy);if(W>=560)el('text',{x:W-R+46,y:yy,style:'fill:'+(k=='r'?'var(--dn)':'var(--up)'),'font-weight':700},n)}
  marks.forEach(([m,n],i)=>{el('line',{x1:x(m),x2:x(m),y1:T,y2:H-B,stroke:css('--gold'),'stroke-dasharray':'4 4','stroke-width':1.5});el('text',{x:x(m)+4,y:H-B-8-(i%2)*16-(i==3?32:0),style:'fill:var(--gold)','font-weight':700},W<560?n.split(' ').slice(-1)[0]:n)})
- for(let h=0;h<=24;h+=3){const m=h*60;el('text',{x:x(m),y:H-10,'text-anchor':h==0?'start':h==24?'end':'middle'},String((6+h)%24).padStart(2,'0')+':00')}
- const bw=Math.max(1.5,(x(15)-x(0))*.7);
- for(const [m,o,h,l,c] of C){const col=c>=o?css('--up'):css('--dn'),cx=x(m+7.5);el('line',{x1:cx,x2:cx,y1:y(h),y2:y(l),stroke:col});el('rect',{x:cx-bw/2,y:y(Math.max(o,c)),width:bw,height:Math.max(1,Math.abs(y(o)-y(c))),fill:col})}
+ for(let h=0;h<=24;h+=(W<560?6:3)){const m=h*60;el('text',{x:x(m),y:H-10,'text-anchor':h==0?'start':h==24?'end':'middle'},String((6+h)%24).padStart(2,'0')+':00')}
+ const bw=Math.max(1.5,(x(TF)-x(0))*.7);
+ for(const [m,o,h,l,c] of C){const col=c>=o?css('--up'):css('--dn'),cx=x(m+TF/2);el('line',{x1:cx,x2:cx,y1:y(h),y2:y(l),stroke:col});el('rect',{x:cx-bw/2,y:y(Math.max(o,c)),width:bw,height:Math.max(1,Math.abs(y(o)-y(c))),fill:col})}
  el('line',{x1:x(NOW),x2:x(NOW),y1:T,y2:H-B,stroke:css('--ink'),'stroke-width':1.5});
  el('text',{x:x(NOW)+4,y:T+14,style:'fill:var(--ink)','font-weight':700},'now');
  const pts=__PATH__;

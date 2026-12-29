@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -60,11 +61,93 @@ def build_zones(points, bands, price, reach, merge):
     return zones
 
 
+SESSIONS = (("Asia", "07:00", "15:00"), ("London kill zone", "15:00", "18:00"), ("London lunch", "18:00", "20:00"),
+            ("NY kill zone", "20:00", "23:00"), ("Late NY", "23:00", "06:00"))
+
+
+def load_bundle(path: str) -> dict | None:
+    """Radar bundle (signals + tracking); rebuilt with radar.py when missing or older than an hour."""
+    p = Path(path)
+    fresh = p.exists() and pd.Timestamp.now(tz="UTC") - pd.Timestamp(json.loads(p.read_text())["t_summary"][0]["generated"]) < pd.Timedelta("1h")
+    if not fresh:
+        subprocess.run([sys.executable, str(ROOT / "radar.py"), "--asset", "XAU"], cwd=ROOT, capture_output=True, text=True)
+    try:
+        return json.loads(p.read_text())
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def extra_sections(bundle_path: str, x: pd.DataFrame, prev, tz: str) -> str:
+    e = html.escape
+    out = []
+    b = load_bundle(bundle_path)
+    t = lambda s: pd.Timestamp(s).tz_convert(tz).strftime("%d %b %H:%M")
+    money = lambda v: "" if v is None else f"{v:,.2f}"
+    if b:
+        # active signals
+        rows = []
+        for s in b.get("setups", []):
+            rows.append(f"<tr><td>H1 swing</td><td class=\"{'s' if s['side'] == 'SELL' else 'b'}\">{s['side']} {e(s['grade'])}</td><td>{e(s['status'])}</td>"
+                        f"<td>{s['entry']:,.2f}</td><td>{s['sl']:,.2f}</td><td>{s['tp1']:,.2f} / {s['tp2']:,.2f}</td>"
+                        f"<td>{'A+' if s.get('aplus_filter') else 'Passes' if s.get('filter_ok') else 'Fails'}</td></tr>")
+        for s in b.get("s_signals", []):
+            lv = (f"<td>{s['entry']:,.2f}</td><td>{s['sl']:,.2f}</td><td>{s['tp_half']:,.2f} / {s['tp']:,.2f}</td>" if s.get("entry")
+                  else f"<td colspan=\"3\">zone {s['zone_bottom']:,.2f} – {s['zone_top']:,.2f}: {e(s['action'])}</td>")
+            rows.append(f"<tr><td>M15 scalp</td><td class=\"{'s' if s['side'] == 'SELL' else 'b'}\">{s['side']} {e(s['grade'])}</td><td>{e(s['state'])}</td>{lv}"
+                        f"<td>{'Recommended' if s.get('reco') else 'Not recommended'}</td></tr>")
+        out.append("<h2>Live signals</h2>" + (
+            "<div class=\"scroll\"><table><thead><tr><th>Model</th><th>Side</th><th>State</th><th>Entry</th><th>SL</th><th>TP1 / TP2</th><th>Filter</th></tr></thead><tbody>"
+            + "".join(rows) + "</tbody></table></div>" if rows else "<p class=\"note\">No active H1 setup or M15 signal right now. Wait.</p>")
+            + f"<p class=\"note\">From the Gold Radar scan at {t(b['t_summary'][0]['generated'])} MYT. Signals marked Fails / Not recommended go against the daily EMA200 + DXY filter.</p>")
+        # track record
+        log = b.get("t_log", [])
+        done = [r for r in log if r["status"] in ("SUCCESS", "FAIL")]
+        def line(name, rs):
+            s_ = sum(r["status"] == "SUCCESS" for r in rs)
+            n = len(rs)
+            pct = f"{100 * s_ / n:.0f}%" if n else "–"
+            w = 100 * s_ / n if n else 0
+            return (f"<tr><td class=\"name\">{name}</td><td>{n}</td><td>{s_}</td><td>{n - s_}</td>"
+                    f"<td><div class=\"bar\"><i style=\"width:{w:.0f}%\"></i></div> <b>{pct}</b></td></tr>")
+        tr = [line("M15 scalp, filter passed", [r for r in done if r["model"] == "M15" and r["filter_ok"]]),
+              line("M15 scalp, against the filter", [r for r in done if r["model"] == "M15" and not r["filter_ok"]]),
+              line("H1 swing, filter passed", [r for r in done if r["model"] == "H1" and r["filter_ok"]]),
+              line("H1 swing, against the filter", [r for r in done if r["model"] == "H1" and not r["filter_ok"]])]
+        ne = sum(r["status"] == "NOT EXECUTED" for r in log)
+        recent = "".join(
+            f"<tr><td>{t(r['time'])}</td><td>{r['model']}</td><td class=\"{'s' if r['side'] == 'SELL' else 'b'}\">{r['side']}{' ✓' if r['filter_ok'] else ''}</td>"
+            f"<td>{money(r['entry'])}</td><td>{e(r['status'])}</td><td>{r['best_pips']:.0f}</td></tr>"
+            for r in log[:10])
+        out.append("<h2>Track record, last 15 days</h2>"
+                   "<table><thead><tr><th>Model</th><th>Entries</th><th>Success</th><th>Fail</th><th>Rate</th></tr></thead><tbody>"
+                   + "".join(tr) + "</tbody></table>"
+                   f"<p class=\"note\">Success = +{b['t_summary'][0].get('success_pips', 100)} pips (${b['t_summary'][0].get('success_pips', 100) / 10:.0f}) in the trade's favour before the SL. "
+                   f"{ne} H1 setups never reached their entry (not executed). The tracking replays the current models, so these are small samples, not a promise.</p>"
+                   "<h2>Latest signals</h2><div class=\"scroll\"><table><thead><tr><th>Time (MYT)</th><th>Model</th><th>Side</th><th>Entry</th><th>Result</th><th>Best pips</th></tr></thead><tbody>"
+                   + recent + "</tbody></table></div>")
+    # yesterday by session
+    P = x[x["tday"] == prev]
+    rows = []
+    for name, a, bb in SESSIONS:
+        s = P.between_time(a, bb, inclusive="left") if a < bb else pd.concat([P.between_time(a, "23:59"), P.between_time("00:00", bb, inclusive="left")])
+        if len(s):
+            rows.append(f"<tr><td class=\"name\">{name}</td><td>{s['high'].max():,.1f}</td><td>{s['low'].min():,.1f}</td>"
+                        f"<td>{s['high'].max() - s['low'].min():,.1f}</td><td>{s['close'].iloc[-1] - s['open'].iloc[0]:+,.1f}</td></tr>")
+    if rows:
+        out.append(f"<h2>Yesterday by session ({pd.Timestamp(prev).strftime('%a %d %b')})</h2>"
+                   "<table><thead><tr><th>Session</th><th>High</th><th>Low</th><th>Range</th><th>Move</th></tr></thead><tbody>"
+                   + "".join(rows) + "</tbody></table>")
+    return "\n".join(out)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--news", default="I found no confirmed major US release for today; check your calendar before 21:30.")
     ap.add_argument("--note", default="", help="extra warning, e.g. a holiday")
+    ap.add_argument("--tf", type=int, default=30, choices=(15, 30, 60), help="candle size in minutes")
+    ap.add_argument("--bundle", default=str(ROOT / "reports" / "bundle.json"),
+                    help="radar bundle with signals and tracking (refreshed if older than 1 hour)")
     args = ap.parse_args()
 
     m15 = data.fetch("XAU/USD", "15m")
@@ -159,6 +242,11 @@ def main() -> int:
     bias_why = ("daily EMA200 below + DXY up" if sell else "daily EMA200 above + DXY down" if buy
                 else "daily EMA200 and DXY disagree")
     rng = f"{f(T['low'].min())} – {f(T['high'].max())}" if len(T) else "not open yet"
+    # holes in the data feed (gold trades almost 24h on weekdays, so a gap over 45 min is missing data)
+    gaps = [f"{a.strftime('%H:%M')}–{(b - pd.Timedelta('15min')).strftime('%H:%M')}"
+            for a, b in zip(T.index[:-1] + pd.Timedelta("15min"), T.index[1:]) if b - a >= pd.Timedelta("45min")]
+    gap_txt = (f" The data feed has no candles for {', '.join(gaps)} MYT today, so that part of the chart is empty"
+               " (the levels are not affected)." if gaps else "")
     used = (T["high"].max() - T["low"].min()) / atr_d * 100 if len(T) else 0
 
     def zl(zs):
@@ -213,7 +301,7 @@ def main() -> int:
  <div class="kpi"><b>16:00 · 21:00</b><span>London open · New York open</span></div>
 </div>
 <div class="chart"><svg id="map" role="img" aria-label="Today's gold chart with sessions and zones"></svg></div>
-<p class="note">15-minute candles from {e(src)}, so levels can differ from your broker by a few dollars. Check the exact price on OANDA/XM. Candles stop at {last_t.strftime('%H:%M')}; the dotted line is the plan, not a forecast.</p>
+<p class="note">{args.tf}-minute candles from {e(src)}, so levels can differ from your broker by a few dollars. Check the exact price on OANDA/XM. Candles stop at {last_t.strftime('%H:%M')}; the dotted line is the plan, not a forecast.{gap_txt}</p>
 <h2>Bias for today</h2>
 <div class="grid">
  <div class="card"><h3>Trend (lagging)</h3><p>{trend_txt}</p></div>
@@ -234,10 +322,14 @@ def main() -> int:
 <table><thead><tr><th>Level</th><th>Zone</th><th>Why it matters</th></tr></thead><tbody>
 {''.join(rows)}
 </tbody></table>
-<p class="note">Levels from the Gold Radar SMC engine (1H order blocks and gaps), classic daily pivots from {pd.Timestamp(prev).strftime('%d %b')}, the week open and the daily ATR (~${atr_d:.0f}). Built {now_local.strftime('%d %b %H:%M')} MYT. Not financial advice. Always use a stop loss and risk management.</p>"""
+<p class="note">Levels from the Gold Radar SMC engine (1H order blocks and gaps), classic daily pivots from {pd.Timestamp(prev).strftime('%d %b')}, the week open and the daily ATR (~${atr_d:.0f}). Built {now_local.strftime('%d %b %H:%M')} MYT.</p>
+{extra_sections(args.bundle, x, prev, TZ)}
+<p class="note">Not financial advice. Always use a stop loss and risk management.</p>"""
 
+    TT = (T[["open", "high", "low", "close"]].resample(f"{args.tf}min", origin=t0)
+          .agg({"open": "first", "high": "max", "low": "min", "close": "last"}).dropna())
     cand = [[int((t - t0).total_seconds() // 60), round(r.open, 2), round(r.high, 2), round(r.low, 2), round(r.close, 2)]
-            for t, r in T.iterrows()]
+            for t, r in TT.iterrows()]
     shown = above + below
     def short(z):   # chart label: the strongest reason, kept short
         w = next((w for w in z["why"] if "order block" in w), None) or next((w for w in z["why"] if "gap" in w), None) or z["why"][0]
@@ -246,7 +338,7 @@ def main() -> int:
     js_z = [[round(z["lo"], 2), round(max(z["hi"], z["lo"] + 1), 2), z["kind"], short(z)] for z in shown]
     vals = [z["lo"] for z in shown] + [z["hi"] for z in shown] + [price] + [c[3] for c in cand] + [c[2] for c in cand]
     lo, hi = min(vals) - 0.15 * atr_h, max(vals) + 0.15 * atr_h
-    page = (TEMPLATE.read_text().replace("__BODY__", body).replace("__CANDLES__", json.dumps(cand))
+    page = (TEMPLATE.read_text().replace("__BODY__", body).replace("__CANDLES__", json.dumps(cand)).replace("__TF__", str(args.tf))
             .replace("__NOWMIN__", str(max(0, now_min))).replace("__LO__", f"{lo:.2f}").replace("__HI__", f"{hi:.2f}")
             .replace("__ZONES__", json.dumps(js_z)).replace("__PATH__", json.dumps(path)))
     Path(args.out).write_text(page)
