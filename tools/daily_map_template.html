@@ -2,71 +2,178 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gold daily map</title>
-<meta name="claude:search" content="A one-day trading map for gold (XAUUSD) in Malaysia time, GMT+8. A price chart of today's 15-minute candles runs across a 24-hour timeline with the Asia, London and New York sessions shaded and the London and New York opens marked, plus support and resistance zones. Below it are the bias, a session-by-session plan with buy and sell scenarios, and the key levels. Like a trader's daily game plan or session map.">
+<meta name="claude:search" content="A one-page gold (XAUUSD) trading map on the 30-minute chart in Malaysia time, GMT+8. A large candlestick chart of the last three days shows today's sell or buy zones, profit targets, the Asian range box and the London and New York opens, with a short session plan underneath. A price box shifts every level to match the trader's own TradingView OANDA price. Like a trader's daily game plan.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f6f2ff,#1a1028);--card:light-dark(#ffffff,#24173a);--ink:light-dark(#1c1230,#f3ecff);--mute:light-dark(#6b5f86,#b7a9d6);--line:light-dark(#e2d9f5,#3a2b57);--gold:light-dark(#a8740c,#f0c45a);--up:light-dark(#11875a,#3ddc97);--dn:light-dark(#d23a4f,#ff6b81);--asia:light-dark(#efe8fb,#221636);--lon:light-dark(#e6efff,#1c2346);--ny:light-dark(#fff1dc,#33241a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#140d22;--panel:#1d1430;--ink:#f4eeff;--mute:#a597c6;--line:#2f2448;--gold:#f0c45a;--up:#3ddc97;--dn:#ff6b81;--tp:#5cc8ff;--lon:#1f2a55;--ny:#3a2a1c}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:1240px;margin:0 auto;padding:20px 16px 40px}
-h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:4px 0 8px;font-weight:800}
-.sub{color:var(--mute);margin:0 0 16px}
-.kpis{display:flex;flex-wrap:wrap;gap:10px 26px;margin:0 0 14px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.kpi b{display:block;font-size:24px;line-height:1.1}.kpi span{color:var(--mute);font-size:13px}
-.kpi.sell b{color:var(--dn)}.kpi.gold b{color:var(--gold)}
-.chart{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:8px}
-svg{display:block;width:100%;height:clamp(360px,58vh,560px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:14px 16px 28px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 22px;margin-bottom:10px}
+.top h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:0;font-weight:800;flex:1 1 360px}
+.top .sub{display:block;font-size:14px;color:var(--mute);font-weight:600;margin-bottom:4px}
+.kp{display:flex;gap:18px;flex-wrap:wrap}
+.kp div b{display:block;font-size:22px;line-height:1.1}.kp div span{font-size:13px;color:var(--mute)}
+.pill{display:inline-block;padding:4px 12px;border-radius:99px;font-weight:800}
+.p-sell{background:color-mix(in srgb,var(--dn) 22%,transparent);color:var(--dn)}
+.p-buy{background:color-mix(in srgb,var(--up) 22%,transparent);color:var(--up)}
+.p-none{background:var(--line);color:var(--mute)}
+.oanda{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px}
+.oanda label{font-size:13px;color:var(--mute)}
+.oanda input{width:120px;font:600 16px Manrope,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px}
+button{font:700 14px Manrope,sans-serif;border:0;border-radius:10px;padding:0 14px;min-height:44px;cursor:pointer;background:var(--gold);color:#1b1206}
+button.ghost{background:var(--line);color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#offTxt{font-size:13px;color:var(--gold)}
+.chart{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:6px;position:relative}
+svg{display:block;width:100%;height:clamp(420px,66vh,680px);touch-action:pan-y}
 svg text{font:12px Manrope,system-ui,sans-serif;fill:var(--mute)}
-.note{font-size:13px;color:var(--mute);margin:8px 4px 0}
-h2{font-size:24px;line-height:1.15;margin:30px 0 12px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
-.card h3{margin:0 0 4px;font-size:17px}.card .t{color:var(--gold);font-weight:700;font-size:14px}
-.card p,.card li{margin:6px 0;font-size:15px}.card ul{padding-left:18px;margin:6px 0}
-.card.lon{background:var(--lon)}.card.ny{background:var(--ny)}.card.asia{background:var(--asia)}
-.s{color:var(--dn);font-weight:700}.b{color:var(--up);font-weight:700}
-table{width:100%;border-collapse:collapse;background:var(--card);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
-td,th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:15px;vertical-align:top}
-th{color:var(--mute);font-weight:600;font-size:13px}
-td.p{font-weight:700;white-space:nowrap}
-.r td.p{color:var(--dn)}.su td.p{color:var(--up)}.now td{background:light-dark(#fff7e0,#3a2c12)}
-.warn{border-left:4px solid var(--gold)}
-.bar{display:inline-block;width:90px;height:8px;border-radius:4px;background:var(--line);vertical-align:middle;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
-.scroll{overflow-x:auto}.scroll table{min-width:560px}
-@media(max-width:600px){table{font-size:13px}td,th{padding:8px}}
+#tip{position:absolute;left:14px;top:12px;font-size:13px;background:rgba(20,13,34,.88);border:1px solid var(--line);border-radius:10px;padding:6px 10px;pointer-events:none;display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;margin-top:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.card h3{margin:0 0 6px;font-size:15px;color:var(--gold)}
+.card p{margin:4px 0;font-size:15px}
+.s{color:var(--dn);font-weight:700}.b{color:var(--up);font-weight:700}.t{color:var(--tp);font-weight:700}
+.zl{display:grid;gap:6px;margin-top:6px}
+.zr{display:grid;grid-template-columns:62px 118px minmax(0,1fr);gap:8px;font-size:14px;align-items:baseline}
+.zr b{font-weight:800}.zr span{color:var(--mute)}
+.foot{font-size:13px;color:var(--mute);margin-top:12px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body><div class="wrap">
-__BODY__
+<div class="top">
+ <h1><span class="sub" id="sub"></span><span id="head"></span></h1>
+ <div class="kp">
+  <div><b id="px"></b><span id="pxs"></span></div>
+  <div><b><span class="pill" id="bias"></span></b><span id="why"></span></div>
+ </div>
+ <form class="oanda" id="of">
+  <label for="oprice">OANDA price now</label>
+  <input id="oprice" inputmode="decimal" placeholder="e.g. 3538.40" autocomplete="off">
+  <button type="submit">Match</button><button type="button" class="ghost" id="oreset">Reset</button>
+  <span id="offTxt"></span>
+ </form>
+</div>
+<div class="chart"><svg id="map" role="img" aria-label="Gold 30-minute chart with today's zones"></svg><div id="tip"></div></div>
+<div class="grid" id="plan"></div>
+<p class="foot" id="foot"></p>
 </div>
 <script>
 {
-const C=__CANDLES__, TF=__TF__, NOW=__NOWMIN__, LO=__LO__, HI=__HI__;
-const zones=__ZONES__;
-const ses=[[60,540,'asia','Asia'],[540,720,'lon','London kill zone'],[840,1020,'ny','NY kill zone']];
-const marks=[[600,'London open 16:00'],[900,'NY open 21:00'],[990,'US stocks 22:30'],[1080,'London close 00:00']];
-const svg=document.getElementById('map'), NS='http://www.w3.org/2000/svg';
+const D=__DATA__;
+const $=i=>document.getElementById(i), NS='http://www.w3.org/2000/svg';
+let OFF=0;
+try{OFF=+localStorage.getItem('gold-map-oanda-offset')||0}catch(e){}
+const P=v=>v+OFF, f0=v=>Math.round(P(v)).toLocaleString('en-US'), f2=v=>P(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const zt=z=>z.hi-z.lo>=1?`${f0(z.lo)} – ${f0(z.hi)}`:f0(z.lo);
+const tz=s=>new Date(s*1000).toLocaleString('en-GB',{timeZone:'Asia/Kuala_Lumpur',hour:'2-digit',minute:'2-digit',hour12:false});
+const dz=s=>new Date(s*1000).toLocaleString('en-GB',{timeZone:'Asia/Kuala_Lumpur',weekday:'short',day:'2-digit'});
+const sell=D.side==='SELL', buy=D.side==='BUY', ent=D.zones.filter(z=>z.role!=='tp'&&z.role!=='sup'), tgt=D.zones.filter(z=>z.role==='tp'||z.role==='sup');
+const best=D.zones.find(z=>z.best);
+function text(){
+ $('sub').textContent=`Gold · XAUUSD · M${D.tf} · ${D.day} · GMT+8`;
+ $('head').textContent=sell?`Sell rallies into ${ent[0]?zt(ent[0]):'resistance'}, targets ${tgt[0]?zt(tgt[0]):'below'}`:buy?`Buy dips into ${ent[0]?zt(ent[0]):'support'}, targets ${tgt[0]?zt(tgt[0]):'above'}`:`No clear side: trade the range edges or stand aside`;
+ $('px').textContent=f2(D.price); $('pxs').textContent=`at ${D.time} MYT · ${OFF?'matched to your OANDA price':'spot estimate'}`;
+ const b=$('bias'); b.textContent=sell?'SELL only':buy?'BUY only':'No side'; b.className='pill '+(sell?'p-sell':buy?'p-buy':'p-none');
+ $('why').textContent=`${D.why}${D.adx>20?' · ADX '+D.adx+' trending':' · ADX '+D.adx+' weak'}`;
+ $('offTxt').textContent=OFF?`levels shifted ${OFF>0?'+':''}${OFF.toFixed(2)}`:'';
+ const w=sell?'sell':'buy', cl=sell?'s':'b', dir=sell?'down':'up';
+ const zline=zs=>zs.map(z=>`<b class="${cl}">${zt(z)}</b>`).join(' or ');
+ const tline=tgt.slice(0,3).map((z,i)=>`<b class="t">TP${i+1} ${zt(z)}</b>`).join(' → ');
+ const cards=D.side?[
+  ['London · open 16:00 (best 15:00–18:00)',`<p>Wait for price to pull back into ${zline(ent.slice(0,2))}.</p><p>${w[0].toUpperCase()+w.slice(1)} only after a 15m rejection or CHoCH ${dir}. SL beyond the zone.</p><p>If London sweeps the Asia ${sell?'low':'high'} and snaps back, don't ${w} into it.</p>`],
+  ['New York · open 21:00 (best 20:00–23:00)',best?`<p>Best ${w} of the day: <b class="${cl}">${zt(best)}</b> (${best.why.split(', ').slice(0,3).join(', ')}).</p><p>21:30 US data and 22:30 US stocks open can spike price: wait for the candle to close.</p>`:'<p>No strong zone nearby.</p>'],
+  ['Targets and stop',`<p>${tline||'No target zone nearby'}</p><p>Take half at TP1 and move SL to breakeven.</p>${D.inval?`<p>Plan is wrong on an H1 close ${sell?'above':'below'} <b>${f0(D.inval)}</b>.</p>`:''}`],
+ ]:[
+  ['London · open 16:00',`<p>The trend and the dollar disagree, so there is no tested side today.</p><p>Only fade the edges after a sweep, small size.</p>`],
+  ['New York · open 21:00','<p>Wait for a 15m close beyond a zone, then trade the retest.</p>'],
+  ['Zones','<p>Resistance above, support below: see the chart.</p>'],
+ ];
+ const zl=D.zones.slice().sort((a,b)=>b.lo-a.lo).map(z=>`<div class="zr"><b class="${z.role==='sell'||z.role==='res'?'s':z.role==='tp'?'t':'b'}">${z.name}${z.best?' ★':''}</b><b>${zt(z)}</b><span>${z.why}</span></div>`).join('');
+ const tr=Object.entries(D.track).filter(([m,v])=>v[1]).map(([m,[s,n]])=>`${m} ${s}/${n} (${Math.round(100*s/n)}%)`).join(' · ');
+ cards.push(['All zones (top to bottom)',`<div class="zl">${zl}</div>`]);
+ cards.push(['News and notes',`<p>${[D.note,D.news].filter(Boolean).join(' ')}</p>${tr?`<p>Track record, 15 days (filter passed, +100 pips before SL): <b>${tr}</b>.</p>`:''}`]);
+ $('plan').innerHTML=cards.map(([h,b])=>`<div class="card"><h3>${h}</h3>${b}</div>`).join('');
+ $('foot').textContent=`M${D.tf} candles from ${D.src}${OFF?`, shifted ${OFF.toFixed(2)} to your OANDA price`:''}. Previous day high ${f0(D.prev[0])}, low ${f0(D.prev[1])}, close ${f0(D.prev[2])}; daily average range ~$${D.atr}. ${D.gaps.length?`No data from the feed for ${D.gaps.join(', ')} MYT today. `:''}Built ${D.built} MYT. Not financial advice. Always use a stop loss and risk management.`;
+}
+const svg=$('map'), tip=$('tip');
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-function el(t,a,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;svg.appendChild(e);return e}
+function el(t,a,txt,parent){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;(parent||svg).appendChild(e);return e}
+let G=null;
 function draw(){
  svg.replaceChildren();
- const W=svg.clientWidth,H=svg.clientHeight,L=8,R=W<560?92:150,T=26,B=30;
- const lo=LO,hi=HI, x=m=>L+(m/1440)*(W-L-R), y=p=>T+(hi-p)/(hi-lo)*(H-T-B);
- for(const [a,b,k,n] of ses){el('rect',{x:x(a),y:T,width:x(b)-x(a),height:H-T-B,fill:css('--'+k)});el('text',{x:x(a)+6,y:T-8,'font-weight':700,style:'fill:var(--ink)'},W<560?n.split(' ')[0]:n)}
- for(let p=Math.ceil(LO/20)*20;p<=HI;p+=20){el('line',{x1:L,x2:W-R,y1:y(p),y2:y(p),stroke:css('--line')});el('text',{x:W-R+6,y:y(p)+4},p.toLocaleString())}
- for(const [a,b,k,n] of zones){const c=k=='r'?css('--dn'):css('--up');el('rect',{x:L,y:y(b),width:W-R-L,height:Math.max(2,y(a)-y(b)),fill:c,'fill-opacity':.13,stroke:c,'stroke-opacity':.35});}
- // labels on the right, spaced apart
- let used=[];for(const [a,b,k,n] of zones){let yy=y((a+b)/2)+4;while(used.some(u=>Math.abs(u-yy)<14))yy+=14;used.push(yy);if(W>=560)el('text',{x:W-R+46,y:yy,style:'fill:'+(k=='r'?'var(--dn)':'var(--up)'),'font-weight':700},n)}
- marks.forEach(([m,n],i)=>{el('line',{x1:x(m),x2:x(m),y1:T,y2:H-B,stroke:css('--gold'),'stroke-dasharray':'4 4','stroke-width':1.5});el('text',{x:x(m)+4,y:H-B-8-(i%2)*16-(i==3?32:0),style:'fill:var(--gold)','font-weight':700},W<560?n.split(' ').slice(-1)[0]:n)})
- for(let h=0;h<=24;h+=(W<560?6:3)){const m=h*60;el('text',{x:x(m),y:H-10,'text-anchor':h==0?'start':h==24?'end':'middle'},String((6+h)%24).padStart(2,'0')+':00')}
- const bw=Math.max(1.5,(x(TF)-x(0))*.7);
- for(const [m,o,h,l,c] of C){const col=c>=o?css('--up'):css('--dn'),cx=x(m+TF/2);el('line',{x1:cx,x2:cx,y1:y(h),y2:y(l),stroke:col});el('rect',{x:cx-bw/2,y:y(Math.max(o,c)),width:bw,height:Math.max(1,Math.abs(y(o)-y(c))),fill:col})}
- el('line',{x1:x(NOW),x2:x(NOW),y1:T,y2:H-B,stroke:css('--ink'),'stroke-width':1.5});
- el('text',{x:x(NOW)+4,y:T+14,style:'fill:var(--ink)','font-weight':700},'now');
- const pts=__PATH__;
- if(pts.length){el('polyline',{points:pts.map(([m,p])=>x(m)+','+y(p)).join(' '),fill:'none',stroke:css('--gold'),'stroke-width':2,'stroke-dasharray':'2 5','stroke-linecap':'round'});const [lm,lp]=pts[pts.length-1];el('text',{x:x(lm)+6,y:y(lp)+4,style:'fill:var(--gold)','font-weight':700},'plan path')}
+ const W=svg.clientWidth,H=svg.clientHeight,narrow=W<620,L=6,R=narrow?62:74,T=24,B=26;
+ const C0=D.candles; if(!C0.length)return;
+ const xs=narrow?Math.max(C0[0][0],D.t0-10*3600):C0[0][0], C=C0.filter(c=>c[0]>=xs); xe=D.t1, X=s=>L+(s-xs)/(xe-xs)*(W-L-R);
+ const zs=D.zones, vals=[...C.map(c=>c[2]),...C.map(c=>c[3]),...zs.map(z=>z.lo),...zs.map(z=>z.hi),D.price,...(D.inval?[D.inval]:[])];
+ let lo=Math.min(...vals),hi=Math.max(...vals); const pad=(hi-lo)*.05; lo-=pad; hi+=pad;
+ const Y=p=>T+(hi-p)/(hi-lo)*(H-T-B);
+ G={X,Y,lo,hi,W,H,L,R,T,B,xs,xe};
+ // sessions and day lines
+ for(let d=D.t0-2*86400; d<D.t1; d+=86400){
+  const s=(h,m=0)=>d+(h-6)*3600+m*60;
+  if(s(23)<xs)continue;
+  el('rect',{x:X(s(15)),y:T,width:X(s(18))-X(s(15)),height:H-T-B,fill:css('--lon'),'fill-opacity':.55});
+  el('rect',{x:X(s(20)),y:T,width:X(s(23))-X(s(20)),height:H-T-B,fill:css('--ny'),'fill-opacity':.55});
+  if(d>=xs){el('line',{x1:X(d),x2:X(d),y1:T,y2:H-B,stroke:css('--line'),'stroke-width':1.5});}
+  el('text',{x:X(d)+4,y:H-8},dz(d+3600));
+  for(const [h,n] of [[16,'London'],[21,'NY']]){
+   el('line',{x1:X(s(h)),x2:X(s(h)),y1:T,y2:H-B,stroke:css('--gold'),'stroke-opacity':d===D.t0?.9:.35,'stroke-dasharray':'4 4'});
+   if(d===D.t0)el('text',{x:X(s(h))+(h===16?-4:4),y:T-8,'text-anchor':h===16?'end':'start',style:'fill:var(--gold)','font-weight':800},narrow?`${n==='London'?'LDN':'NY'} ${h}`:`${n} ${h}:00`);
+  }
+ }
+ // price grid
+ const step=[2,5,10,20,25,50,100].find(s=>(hi-lo)/s<=9)||100;
+ for(let p=Math.ceil(P(lo)/step)*step;p<=P(hi);p+=step){const yy=Y(p-OFF);el('line',{x1:L,x2:W-R,y1:yy,y2:yy,stroke:css('--line'),'stroke-opacity':.6});el('text',{x:W-R+6,y:yy+4},p.toLocaleString('en-US'))}
+ // Asia range box (today)
+ if(D.asia){const [alo,ahi]=D.asia,x1=X(D.t0+3600),x2=X(D.t0+9*3600);
+  el('rect',{x:x1,y:Y(ahi),width:x2-x1,height:Math.max(2,Y(alo)-Y(ahi)),fill:'none',stroke:css('--mute'),'stroke-dasharray':'5 4','stroke-width':1.5});
+  for(const v of [ahi,alo])el('line',{x1:x2,x2:W-R,y1:Y(v),y2:Y(v),stroke:css('--mute'),'stroke-opacity':.45,'stroke-dasharray':'2 6'});
+  el('text',{x:x1+4,y:Y(ahi)-6,style:'fill:var(--ink)','font-weight':700},narrow?'Asia':`Asia range ${f0(alo)}–${f0(ahi)}`);}
+ // zones from today's start to the right edge
+ const col=z=>z.role==='sell'||z.role==='res'?css('--dn'):z.role==='tp'?css('--tp'):css('--up');
+ const zx=X(Math.max(xs,D.t0-6*3600));
+ for(const z of zs){const c=col(z),y1=Y(z.hi),h=Math.max(3,Y(z.lo)-Y(z.hi));
+  el('rect',{x:zx,y:y1,width:W-R-zx,height:h,fill:c,'fill-opacity':z.role==='tp'?.14:.24,stroke:c,'stroke-opacity':.8,'stroke-width':z.best?2.5:1,'stroke-dasharray':z.role==='tp'?'6 4':''});}
+ if(D.inval){const yy=Y(D.inval);el('line',{x1:zx,x2:W-R,y1:yy,y2:yy,stroke:css('--ink'),'stroke-width':1.5,'stroke-dasharray':'8 4'});}
+ // candles
+ const bw=Math.max(1.5,(X(xs+D.tf*60)-X(xs))*.7);
+ for(const [t,o,h,l,c] of C){const k=c>=o?css('--up'):css('--dn'),cx=X(t+D.tf*30);el('line',{x1:cx,x2:cx,y1:Y(h),y2:Y(l),stroke:k});el('rect',{x:cx-bw/2,y:Y(Math.max(o,c)),width:bw,height:Math.max(1,Math.abs(Y(o)-Y(c))),fill:k})}
+ // now line + price tag
+ const nx=X(C[C.length-1][0]+D.tf*60), py=Y(D.price);
+ el('line',{x1:L,x2:W-R,y1:py,y2:py,stroke:css('--gold'),'stroke-dasharray':'2 3'});
+ el('rect',{x:W-R+1,y:py-10,width:R-2,height:20,rx:5,fill:css('--gold')});
+ el('text',{x:W-R+5,y:py+4,style:'fill:#1b1206','font-weight':800},f2(D.price));
+ el('line',{x1:nx,x2:nx,y1:T,y2:H-B,stroke:css('--ink'),'stroke-opacity':.5});
+ // zone tags at the right of the plot, kept apart
+ const tags=zs.map(z=>({z,y:Y((z.lo+z.hi)/2)})).concat(D.inval?[{inv:1,y:Y(D.inval)}]:[]).sort((a,b)=>a.y-b.y);
+ for(let i=1;i<tags.length;i++)if(tags[i].y-tags[i-1].y<22)tags[i].y=tags[i-1].y+22;
+ for(const g of tags){
+  const label=g.inv?`${narrow?'Invalid':'Invalid '+(sell?'above':'below')} ${f0(D.inval)}`:`${g.z.name}${g.z.best?' ★':''}  ${zt(g.z)}`;
+  const tw=label.length*7+14, tx=W-R-tw-6, c=g.inv?css('--ink'):col(g.z);
+  el('rect',{x:tx,y:g.y-10,width:tw,height:20,rx:6,fill:css('--panel'),stroke:c,'stroke-width':1.5});
+  el('text',{x:tx+7,y:g.y+4,style:`fill:${c}`,'font-weight':800},label);
+ }
+ // crosshair layer
+ G.v=el('line',{y1:T,y2:H-B,stroke:css('--mute'),'stroke-opacity':0}); G.h=el('line',{x1:L,x2:W-R,stroke:css('--mute'),'stroke-opacity':0});
 }
+function hover(ev){
+ if(!G)return; const r=svg.getBoundingClientRect(), mx=ev.clientX-r.left, my=ev.clientY-r.top;
+ if(mx<G.L||mx>G.W-G.R||my<G.T||my>G.H-G.B){tip.style.display='none';G.v.setAttribute('stroke-opacity',0);G.h.setAttribute('stroke-opacity',0);return}
+ const t=G.xs+(mx-G.L)/(G.W-G.L-G.R)*(G.xe-G.xs), p=G.hi-(my-G.T)/(G.H-G.T-G.B)*(G.hi-G.lo);
+ const c=D.candles.find(k=>t>=k[0]&&t<k[0]+D.tf*60);
+ G.v.setAttribute('x1',mx);G.v.setAttribute('x2',mx);G.h.setAttribute('y1',my);G.h.setAttribute('y2',my);G.v.setAttribute('stroke-opacity',.7);G.h.setAttribute('stroke-opacity',.7);
+ tip.style.display='block';
+ tip.textContent=`${dz(t)} ${tz(t)} · ${f2(p)}`+(c?`  |  O ${f2(c[1])} H ${f2(c[2])} L ${f2(c[3])} C ${f2(c[4])}`:'');
+}
+svg.addEventListener('pointermove',hover); svg.addEventListener('pointerleave',()=>{tip.style.display='none'});
+$('of').addEventListener('submit',ev=>{ev.preventDefault();const v=parseFloat(String($('oprice').value).replace(/,/g,''));
+ if(!isFinite(v)||Math.abs(v-D.price)>200){$('offTxt').textContent='Type the price OANDA shows now, e.g. '+Math.round(D.price);return}
+ OFF=Math.round((v-D.price)*100)/100;try{localStorage.setItem('gold-map-oanda-offset',OFF)}catch(e){}text();draw()});
+$('oreset').addEventListener('click',()=>{OFF=0;try{localStorage.removeItem('gold-map-oanda-offset')}catch(e){}$('oprice').value='';text();draw()});
+text();
 const ro=new ResizeObserver(draw);ro.observe(svg);
-new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 }
-</script></body></html>
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body></html>
