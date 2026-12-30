@@ -148,7 +148,8 @@ def main() -> int:
     best = max(entry[:3], key=lambda z: (z["n"], -abs((z["lo"] + z["hi"]) / 2 - price))) if entry else None
     inval = None
     if side and entry:
-        inval = best["hi"] if sell else best["lo"]     # beyond the strongest zone the plan is wrong
+        # beyond the furthest entry zone on the map the plan is wrong (never inside the zones we trade)
+        inval = max(z["hi"] for z in entry[:3]) if sell else min(z["lo"] for z in entry[:3])
 
     # ---- data for the page (the page draws and writes everything, so an OANDA offset can shift it all)
     day_s = pd.Timestamp(today).strftime("%a %d %b %Y")
