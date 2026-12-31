@@ -9,7 +9,7 @@
 //| Not financial advice. Always use a stop loss.                    |
 //+------------------------------------------------------------------+
 #property copyright   "Gold Radar"
-#property version     "1.00"
+#property version     "1.01"
 #property description "Gold daily map in Malaysia time (GMT+8): zones, targets, Asia range, London / New York sessions."
 #property indicator_chart_window
 #property indicator_buffers 0
@@ -26,6 +26,7 @@ input color  InpLondonFill = C'24,30,62';        // London kill zone fill
 input color  InpNyFill     = C'62,46,22';        // New York kill zone fill
 input color  InpTextClr    = clrWhite;           // Text colour
 input color  InpGoldClr    = clrGold;            // Session line colour
+input int    InpZoom       = 16;                 // Candle width on load (1-32, 0 = leave as is)
 
 #define PFX "GDM_"
 
@@ -300,9 +301,9 @@ void Build()
      }
    VLine("lonopen", day0 + 10 * 3600, InpGoldClr);
    VLine("nyopen", day0 + 15 * 3600, InpGoldClr);
-   double top = ChartGetDouble(0, CHART_PRICE_MAX);
-   Text("lonopen_t", day0 + 10 * 3600, top, " London 16:00", InpGoldClr, 9, ANCHOR_LEFT_UPPER);
-   Text("nyopen_t", day0 + 15 * 3600, top, " NY 21:00", InpGoldClr, 9, ANCHOR_LEFT_UPPER);
+   double top = ChartGetDouble(0, CHART_PRICE_MAX), span = top - ChartGetDouble(0, CHART_PRICE_MIN);
+   Text("lonopen_t", day0 + 10 * 3600, top, "London 16:00 ", InpGoldClr, 9, ANCHOR_RIGHT_UPPER);       // left of its line
+   Text("nyopen_t", day0 + 15 * 3600, top - 0.04 * span, " NY 21:00", InpGoldClr, 9, ANCHOR_LEFT_UPPER); // right, a row lower
    if(an >= 4)
      {
       Rect("asia", day0 + 3600, al, day0 + 9 * 3600, ah, clrSilver, false, STYLE_DASH);
@@ -374,6 +375,9 @@ void Build()
 int OnInit()
   {
    IndicatorSetString(INDICATOR_SHORTNAME, "Gold Daily Map");
+   if(InpZoom > 0)          // 0..5 = 1, 2, 4, 8, 16, 32 px candles
+      ChartSetInteger(0, CHART_SCALE, (long)MathMin(5, MathMax(0, MathRound(MathLog(InpZoom) / MathLog(2)))));
+   ChartSetInteger(0, CHART_SHIFT, true);
    EventSetTimer(MathMax(10, InpRefreshSec));
    return INIT_SUCCEEDED;
   }
