@@ -78,6 +78,8 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--news", default="I found no confirmed major US release for today; check your calendar before 21:30.")
     ap.add_argument("--note", default="", help="extra warning, e.g. a holiday")
+    ap.add_argument("--price", type=float, default=None,
+                    help="latest price to use when the candle feed is behind (same feed terms as the candles)")
     ap.add_argument("--tf", type=int, default=30, choices=(15, 30, 60), help="candle size in minutes")
     ap.add_argument("--bundle", default=str(ROOT / "reports" / "bundle.json"),
                     help="radar bundle with signals and tracking (refreshed if older than 1 hour)")
@@ -93,6 +95,9 @@ def main() -> int:
     x.index = x.index.tz_convert(TZ)
     price = float(x["close"].iloc[-1])
     last_t = x.index[-1]
+    feed_end = last_t
+    if args.price:                       # candle feed paused: use the latest quote for price and zones
+        price, last_t = args.price, now_utc.tz_convert(TZ)
     x = x[(x.index - x.index.normalize()) % pd.Timedelta("15min") == pd.Timedelta(0)]   # candles only
     x["tday"] = (x.index - pd.Timedelta(hours=DAY_START_H)).date
 
@@ -189,6 +194,7 @@ def main() -> int:
         "zones": zs, "inval": round(inval, 2) if inval else None,
         "prev": [round(pdh, 2), round(pdl, 2), round(pdc, 2)], "atr": round(atr_d),
         "news": args.news, "note": args.note, "gaps": gaps, "track": track,
+        "feed_end": feed_end.strftime("%H:%M") if args.price else None,
         "built": now_local.strftime("%d %b %H:%M"),
     }
     page = TEMPLATE.read_text().replace("__DATA__", json.dumps(D, ensure_ascii=False).replace("</", "<\\/"))

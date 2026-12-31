@@ -94,7 +94,7 @@ function text(){
  cards.push(['All zones (top to bottom)',`<div class="zl">${zl}</div>`]);
  cards.push(['News and notes',`<p>${[D.note,D.news].filter(Boolean).join(' ')}</p>${tr?`<p>Track record, 15 days (filter passed, +100 pips before SL): <b>${tr}</b>.</p>`:''}`]);
  $('plan').innerHTML=cards.map(([h,b])=>`<div class="card"><h3>${h}</h3>${b}</div>`).join('');
- $('foot').textContent=`M${D.tf} candles from ${D.src}${OFF?`, shifted ${OFF.toFixed(2)} to your OANDA price`:''}. Previous day high ${f0(D.prev[0])}, low ${f0(D.prev[1])}, close ${f0(D.prev[2])}; daily average range ~$${D.atr}. ${D.gaps.length?`No data from the feed for ${D.gaps.join(', ')} MYT today. `:''}Built ${D.built} MYT. Not financial advice. Always use a stop loss and risk management.`;
+ $('foot').textContent=`M${D.tf} candles from ${D.src}${OFF?`, shifted ${OFF.toFixed(2)} to your OANDA price`:''}. Previous day high ${f0(D.prev[0])}, low ${f0(D.prev[1])}, close ${f0(D.prev[2])}; daily average range ~$${D.atr}. ${D.gaps.length?`No data from the feed for ${D.gaps.join(', ')} MYT today. `:''}${D.feed_end?`The candle feed paused at ${D.feed_end} MYT; the price line is the latest quote at ${D.time}. `:''}Built ${D.built} MYT. Not financial advice. Always use a stop loss and risk management.`;
 }
 const svg=$('map'), tip=$('tip');
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
