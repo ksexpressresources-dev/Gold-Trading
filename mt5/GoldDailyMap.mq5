@@ -9,7 +9,7 @@
 //| Not financial advice. Always use a stop loss.                    |
 //+------------------------------------------------------------------+
 #property copyright   "Gold Radar"
-#property version     "1.01"
+#property version     "1.02"
 #property description "Gold daily map in Malaysia time (GMT+8): zones, targets, Asia range, London / New York sessions."
 #property indicator_chart_window
 #property indicator_buffers 0
@@ -27,6 +27,11 @@ input color  InpNyFill     = C'62,46,22';        // New York kill zone fill
 input color  InpTextClr    = clrWhite;           // Text colour
 input color  InpGoldClr    = clrGold;            // Session line colour
 input int    InpZoom       = 16;                 // Candle width on load (1-32, 0 = leave as is)
+input bool   InpChannel    = true;               // Draw the trend channel
+input ENUM_TIMEFRAMES InpChTf = PERIOD_M30;      // Trend channel timeframe
+input int    InpChBars     = 96;                 // Trend channel length in bars (96 x M30 = 2 days)
+input double InpChDev      = 2.0;                // Channel width in standard deviations
+input color  InpChClr      = clrDeepSkyBlue;     // Channel colour
 
 #define PFX "GDM_"
 
@@ -140,6 +145,40 @@ void HLine(string name, datetime t1, datetime t2, double p, color clr, int style
    ObjectSetInteger(0, PFX + name, OBJPROP_RAY_RIGHT, false);
    ObjectSetInteger(0, PFX + name, OBJPROP_SELECTABLE, false);
    ObjectSetInteger(0, PFX + name, OBJPROP_HIDDEN, true);
+  }
+
+void Ray(string name, datetime t1, double p1, datetime t2, double p2, color clr, int style, int width)
+  {
+   ObjectCreate(0, PFX + name, OBJ_TREND, 0, t1, p1, t2, p2);
+   ObjectSetInteger(0, PFX + name, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, PFX + name, OBJPROP_STYLE, style);
+   ObjectSetInteger(0, PFX + name, OBJPROP_WIDTH, width);
+   ObjectSetInteger(0, PFX + name, OBJPROP_RAY_RIGHT, true);
+   ObjectSetInteger(0, PFX + name, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, PFX + name, OBJPROP_HIDDEN, true);
+  }
+
+// linear-regression trend channel: midline + / - dev standard deviations of the closes around it
+bool Channel(double &slope_h, double &upNow, double &midNow, double &loNow, string &dir)
+  {
+   MqlRates r[];
+   int n = CopyRates(_Symbol, InpChTf, 1, InpChBars, r);     // closed bars, oldest first
+   if(n < 20) return false;
+   double sx = 0, sy = 0, sxx = 0, sxy = 0;
+   for(int i = 0; i < n; i++) { sx += i; sy += r[i].close; sxx += (double)i * i; sxy += i * r[i].close; }
+   double b = (n * sxy - sx * sy) / (n * sxx - sx * sx), a = (sy - b * sx) / n, ss = 0;
+   for(int i = 0; i < n; i++) { double e = r[i].close - (a + b * i); ss += e * e; }
+   double sd = MathSqrt(ss / n), w = InpChDev * sd;
+   double m0 = a, m1 = a + b * (n - 1);
+   Ray("ch_mid", r[0].time, m0, r[n - 1].time, m1, InpChClr, STYLE_DOT, 1);
+   Ray("ch_up", r[0].time, m0 + w, r[n - 1].time, m1 + w, InpChClr, STYLE_SOLID, 2);
+   Ray("ch_lo", r[0].time, m0 - w, r[n - 1].time, m1 - w, InpChClr, STYLE_SOLID, 2);
+   // value at the current bar (one bar past the last closed one)
+   midNow = a + b * n; upNow = midNow + w; loNow = midNow - w;
+   slope_h = b * 3600.0 / PeriodSeconds(InpChTf);
+   double flat = 0.05 * sd;                                   // under ~5% of the width per bar = sideways
+   dir = b > flat ? "UP" : b < -flat ? "DOWN" : "SIDEWAYS";
+   return true;
   }
 
 void VLine(string name, datetime t, color clr)
@@ -343,6 +382,22 @@ void Build()
       Text("inval_t", lt, inval, "Invalid on H1 close " + (sell ? "above " : "below ") + P0(inval), InpTextClr, 8, sell ? ANCHOR_LEFT_LOWER : ANCHOR_LEFT_UPPER);
      }
 
+   // trend channel
+   double chSlope = 0, chUp = 0, chMid = 0, chLo = 0; string chDir = "";
+   bool ch = InpChannel && Channel(chSlope, chUp, chMid, chLo, chDir);
+   string chPos = "";
+   if(ch)
+     {
+      double pos = (chUp - chLo) > 0 ? (price - chLo) / (chUp - chLo) : 0.5;   // 0 = lower line, 1 = upper line
+      chPos = pos > 1 ? "above the channel (stretched)" : pos >= 0.75 ? "near the upper line" : pos <= 0 ? "below the channel (stretched)" :
+              pos <= 0.25 ? "near the lower line" : "in the middle";
+      string hint = (chDir == "DOWN" && sell) ? (pos >= 0.75 ? " → sell zone lines up with the channel top" : " → wait for a rally to the upper line") :
+                    (chDir == "UP" && buy) ? (pos <= 0.25 ? " → buy zone lines up with the channel bottom" : " → wait for a dip to the lower line") :
+                    (chDir == "UP" && sell) ? " → channel rising against the sell bias: smaller size, quick targets" :
+                    (chDir == "DOWN" && buy) ? " → channel falling against the buy bias: smaller size, quick targets" : "";
+      chPos = chPos + hint;
+     }
+
    // panel
    string bias = sell ? "SELL only" : buy ? "BUY only" : "No trade side";
    string why = (gapD < 0 ? "daily EMA200 below" : "daily EMA200 above") +
@@ -350,7 +405,7 @@ void Build()
    int row = 0;
    ObjectCreate(0, PFX + "bg", OBJ_RECTANGLE_LABEL, 0, 0, 0);
    ObjectSetInteger(0, PFX + "bg", OBJPROP_XDISTANCE, 4); ObjectSetInteger(0, PFX + "bg", OBJPROP_YDISTANCE, 18);
-   ObjectSetInteger(0, PFX + "bg", OBJPROP_XSIZE, 470); ObjectSetInteger(0, PFX + "bg", OBJPROP_YSIZE, 17 * 8 + 12);
+   ObjectSetInteger(0, PFX + "bg", OBJPROP_XSIZE, 560); ObjectSetInteger(0, PFX + "bg", OBJPROP_YSIZE, 17 * 9 + 12);
    ObjectSetInteger(0, PFX + "bg", OBJPROP_BGCOLOR, C'20,14,34'); ObjectSetInteger(0, PFX + "bg", OBJPROP_BORDER_TYPE, BORDER_FLAT);
    ObjectSetInteger(0, PFX + "bg", OBJPROP_COLOR, InpGoldClr); ObjectSetInteger(0, PFX + "bg", OBJPROP_SELECTABLE, false);
    Line(row++, "GOLD DAILY MAP · Malaysia time (GMT+8) · " + TimeToString(nowMyt, TIME_DATE | TIME_MINUTES), InpGoldClr);
@@ -367,6 +422,9 @@ void Build()
      }
    else
       Line(row++, "Filters disagree: no tested side today. Trade only the range edges after a sweep, small size.", InpTextClr);
+   if(ch)
+      Line(row++, "Trend channel " + StringSubstr(EnumToString(InpChTf), 7) + ": " + chDir + " (" + DoubleToString(chSlope, 1) + " $/h) · upper " + P0(chUp) +
+           " mid " + P0(chMid) + " lower " + P0(chLo) + " · price " + chPos, InpChClr);
    Line(row++, "Asia range " + (an >= 4 ? P0(al) + " – " + P0(ah) : "forming") + " · prev day H " + P0(pdh) + " L " + P0(pdl) + " C " + P0(pdc), clrSilver);
    Line(row++, "Not financial advice. Always use a stop loss.", clrSilver);
    ChartRedraw();
